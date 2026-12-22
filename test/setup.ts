@@ -84,9 +84,14 @@ const TAB_IMPL = {
     if (!openTabs.has(tabId)) throw new Error(`No tab with id: ${tabId}`);
     closeTab(tabId);
   },
-  // Only the filter the queue asks with; any other query finds nothing.
-  query: async (q?: { groupId?: number }) => (
-    q?.groupId == null ? [] : [...openTabs.values()].filter((t) => t.groupId === q.groupId)
+  update: async (tabId: number, props: Record<string, unknown>) => (
+    Object.assign(await TAB_IMPL.get(tabId), props)
+  ),
+  // Only the filters the worker asks with; any other query finds nothing.
+  query: async (q?: { groupId?: number; active?: boolean }) => (
+    q?.groupId == null && !q?.active ? [] : [...openTabs.values()].filter((t) => (
+      (q.groupId == null || t.groupId === q.groupId) && (!q.active || !!t.active)
+    ))
   ),
   // A group is its tabs: one nothing is in does not exist, and joining it rejects.
   group: async ({ groupId, tabIds }: { groupId: number; tabIds: number | number[] }) => {
@@ -110,6 +115,8 @@ const chromeMock = {
     sendMessage: vi.fn(),
     onMessage: { addListener: vi.fn(), removeListener: vi.fn() },
     getURL: vi.fn((p: string) => `chrome-extension://test/${p}`),
+    openOptionsPage: vi.fn(async () => {}),
+    getContexts: vi.fn(async (): Promise<unknown[]> => []),
     getManifest: vi.fn(() => ({ version: '0.0.0-test' })),
     lastError: undefined,
   },
@@ -117,6 +124,7 @@ const chromeMock = {
     create: vi.fn(TAB_IMPL.create),
     get: vi.fn(TAB_IMPL.get),
     remove: vi.fn(TAB_IMPL.remove),
+    update: vi.fn(TAB_IMPL.update),
     sendMessage: vi.fn(),
     query: vi.fn(TAB_IMPL.query),
     group: vi.fn(TAB_IMPL.group),
@@ -139,6 +147,8 @@ export async function resetChromeMock(): Promise<void> {
   chromeMock.tabs.create.mockImplementation(TAB_IMPL.create);
   chromeMock.tabs.get.mockImplementation(TAB_IMPL.get);
   chromeMock.tabs.remove.mockImplementation(TAB_IMPL.remove);
+  chromeMock.tabs.update.mockImplementation(TAB_IMPL.update);
+  chromeMock.runtime.getContexts.mockImplementation(async () => []);
   chromeMock.tabs.query.mockImplementation(TAB_IMPL.query);
   chromeMock.tabs.group.mockImplementation(TAB_IMPL.group);
   await chromeMock.storage.local.clear();

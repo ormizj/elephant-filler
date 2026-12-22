@@ -459,6 +459,45 @@ describe('openUrls — the "open these now" path outside a session', () => {
   });
 });
 
+describe('openUrls — the tabs join the group of the tab it was pressed in', () => {
+  const from = (groupId: number, windowId = 1): Promise<chrome.tabs.Tab> => (
+    chrome.tabs.create({ url: 'https://options.test/', groupId, windowId } as chrome.tabs.CreateProperties)
+  );
+  const opened = () => [...openTabs.values()].filter((t) => t.url?.startsWith('https://j.test/'));
+  const URLS = ['https://j.test/1', 'https://j.test/2'];
+
+  it('all of them, in its window — and the Undo still closes them', async () => {
+    await settled(openUrls(URLS, 500, await from(7, 3)));
+    expect(opened()).toMatchObject([{ groupId: 7, windowId: 3 }, { groupId: 7, windowId: 3 }]);
+    await settled(undoOpen(URLS, 500));
+    expect(opened()).toEqual([]);
+  });
+
+  it('pressed in no group, they join none', async () => {
+    await settled(openUrls(URLS, 500, await from(-1)));
+    expect(opened().map((t) => t.groupId)).toEqual([-1, -1]);
+  });
+
+  it('a group closed meanwhile costs no posting its tab', async () => {
+    const tab = await from(7);
+    const create = chrome.tabs.create as unknown as ReturnType<typeof vi.fn>;
+    const real = create.getMockImplementation()!;
+    // The group goes just as the first posting opens.
+    create.mockImplementationOnce(async (props) => {
+      openTabs.delete(tab.id!);
+      return real(props);
+    });
+    await settled(openUrls(URLS, 500, tab));
+    expect(opened().map((t) => t.groupId)).toEqual([-1, -1]);
+  });
+
+  it('with the setting off, they join none', async () => {
+    await saveSettings({ ...(await getSettings()), openInSameGroup: false });
+    await settled(openUrls(URLS, 500, await from(7)));
+    expect(opened().map((t) => t.groupId)).toEqual([-1, -1]);
+  });
+});
+
 describe('openUrls — closing an opened tab finishes its posting', () => {
   it('finishes the posting a closed tab was opened for, and takes no slot', async () => {
     await seed(3);

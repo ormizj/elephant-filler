@@ -16,6 +16,7 @@ import {
   connectAccount, disconnectAccount, setSyncClient, syncIfReady, syncNow, syncOnStartup, syncState,
 } from './sync';
 import { handleStorageChange } from './autoSync';
+import { openOptions } from './openOptions';
 
 const LOG = '[chromium-filler:bg]';
 
@@ -66,7 +67,7 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
   if (msg.type === MSG.OPEN_URLS) {
     // Answered at once, so the page's Undo works while the tabs are still opening.
     const since = Date.now();
-    void openUrls(msg.urls, since).catch((e) => console.warn(LOG, 'could not open postings', e));
+    void openUrls(msg.urls, since, sender.tab).catch((e) => console.warn(LOG, 'could not open postings', e));
     sendResponse({ ok: true, since });
     return false;
   }
@@ -132,18 +133,7 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
     return false;
   }
   if (msg.type === MSG.OPEN_OPTIONS) {
-    // Every deep link is a hash on the options URL; `openOptionsPage` cannot
-    // carry one, so anything targeted has to go through `tabs.create`.
-    const parts: string[] = [];
-    if (msg.hash) parts.push(msg.hash);
-    // `at`/`focus` are additions to whichever tab was named, so they follow it.
-    if (msg.at) parts.push(`at=${encodeURIComponent(msg.at)}`);
-    if (msg.focus) parts.push(`focus=${encodeURIComponent(msg.focus)}`);
-    const url = parts.length
-      ? `${chrome.runtime.getURL('src/options/options.html')}#${parts.join('&')}`
-      : undefined;
-    if (url) chrome.tabs.create({ url });
-    else chrome.runtime.openOptionsPage();
+    void openOptions(msg, sender.tab).catch((e) => console.warn(LOG, 'could not open Options', e));
     sendResponse({ ok: true });
     return false;
   }

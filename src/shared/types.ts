@@ -511,6 +511,12 @@ export interface Settings {
    */
   queueKeepsGroup: boolean;
   /**
+   * An Options page, and the postings Open all new opens, join the tab group of the
+   * tab they were asked for from. The queue has its own (`queueKeepsGroup`). Read in
+   * one place: `groupToOpenIn` in `background/tabGroup.ts`.
+   */
+  openInSameGroup: boolean;
+  /**
    * Closing a tab that Postings → Open all new opened marks its posting done, as
    * closing a queue tab does. Read in one place: `finishesOpenedTabs` in
    * `background/session.ts`.

@@ -239,6 +239,16 @@ export const SETTINGS_HELP: Record<keyof Settings, HelpEntry> = {
       + 'it, the next posting opens outside any group.',
     when: 'Turn it off to have postings open as ordinary tabs.',
   },
+  openInSameGroup: {
+    title: 'Open pages in the same tab group',
+    short: 'A page the extension opens joins the tab group you opened it from.',
+    body: 'Open Queue or Options from the popup, or Options from the menu beside a box, and '
+      + 'the page opens in the tab group of the tab you were on. Options goes to the '
+      + 'Options tab already in that group, if there is one. The postings that Open all new '
+      + 'opens join the group of the tab you pressed it in. From a tab in no group, nothing '
+      + 'changes. The queue’s own postings have a setting of their own.',
+    when: 'Turn it off to have these pages open outside your tab groups.',
+  },
   openedTabsFinish: {
     title: 'Closing an opened posting marks it done',
     short: 'A tab that Open all new opened marks its posting done when you close it.',

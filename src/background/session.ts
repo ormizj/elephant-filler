@@ -35,6 +35,7 @@ import { batchSummaries, carryOnBatch, nextRunBatch } from '../shared/batches';
 import { batchName } from '../shared/labels';
 import { navigableUrl } from '../shared/appLink';
 import { DEFAULT_SETTINGS } from '../shared/defaults';
+import { groupToOpenIn, joinGroup, liveGroup, NO_GROUP, type TabGroup } from './tabGroup';
 
 const LOG = '[chromium-filler:session]';
 
@@ -65,8 +66,7 @@ const LINGER_KEY = 'queueLingerTabs';
  * The browser tab group the queue is in: the one Start was pressed from, or the one
  * the user put the queue's tabs into since (`onTabGrouped`). Every tab the queue opens
  * joins it. Kept with the tab maps because a group id, like a tab id, means nothing
- * after a restart. All of it — `tabs.group`, `tab.groupId`, `tabs.query({ groupId })`
- * — works without the `tabGroups` permission.
+ * after a restart.
  */
 const GROUP_KEY = 'queueGroup';
 /**
@@ -75,8 +75,6 @@ const GROUP_KEY = 'queueGroup';
  * (`finishesOpenedTabs`), and that run's Undo closes them without finishing any.
  */
 const OPENED_KEY = 'openedTabs';
-/** Chrome's `TAB_GROUP_ID_NONE`, which lives in an API we have no permission for. */
-const NO_GROUP = -1;
 
 interface SessionRecord {
   active: boolean;
@@ -266,15 +264,11 @@ async function openJobTab(url: string, keepInBrowser: boolean, windowId?: number
 
 /**
  * The group the next queue tab joins, and the window it is in. The one place
- * `queueKeepsGroup` is read. Asked of the browser each time, because a group goes
- * with its last tab: nothing in it means there is nothing to join.
+ * `queueKeepsGroup` is read.
  */
-async function queueGroup(settings: Pick<Settings, 'queueKeepsGroup'>): Promise<{ groupId: number; windowId: number } | undefined> {
+async function queueGroup(settings: Pick<Settings, 'queueKeepsGroup'>): Promise<TabGroup | undefined> {
   if (!settings.queueKeepsGroup) return undefined;
-  const groupId = await getGroup();
-  if (groupId === NO_GROUP) return undefined;
-  const [tab] = await chrome.tabs.query({ groupId }).catch(() => []);
-  return tab && { groupId, windowId: tab.windowId };
+  return liveGroup(await getGroup());
 }
 
 /**
@@ -397,12 +391,8 @@ async function topUp(): Promise<void> {
       // stagger: a tab closed meanwhile (`onTabClosed`) would be written back, a
       // dead slot that a stopped queue never tops up again to notice.
       await setTabs({ ...(await getTabs()), [String(tab.id)]: url });
-      // After the map, and never fatal: refused (the user is dragging a tab, the
-      // group just closed), the posting is still open, only outside the group.
-      if (group) {
-        await chrome.tabs.group({ groupId: group.groupId, tabIds: tab.id })
-          .catch((e) => console.warn(LOG, 'could not join the queue’s tab group', e));
-      }
+      // After the map: a page asks about its tab as soon as it loads.
+      await joinGroup(tab.id, group);
     }
     await delay(STAGGER_MS);
   }
@@ -642,15 +632,20 @@ const openRuns = new Map<number, { cancelled: boolean }>();
  * Staggered like a session batch so a hand-picked selection of 40 still doesn't
  * open as one burst. Each tab is recorded (`openedTabs`), so closing it finishes
  * its posting and the run's Undo (`undoOpen`, by the same `since`) can close it.
+ *
+ * `from` is the tab it was pressed in: they all join the group that tab was in then,
+ * for as long as the group lasts.
  */
-export async function openUrls(urls: string[], since: number = Date.now()): Promise<void> {
+export async function openUrls(urls: string[], since: number = Date.now(), from?: chrome.tabs.Tab): Promise<void> {
   const run = { cancelled: false };
   openRuns.set(since, run);
   try {
-    const { keepInBrowser } = await getSettings();
+    const settings = await getSettings();
+    const groupId = await groupToOpenIn(settings, from);
     for (const url of urls) {
       if (run.cancelled) return;
-      const tab = await openJobTab(url, keepInBrowser);
+      const group = await liveGroup(groupId);
+      const tab = await openJobTab(url, settings.keepInBrowser, group?.windowId);
       if (tab?.id != null) {
         const id = tab.id;
         // An Undo that landed while this tab was being made closes it here.
@@ -663,6 +658,7 @@ export async function openUrls(urls: string[], since: number = Date.now()): Prom
           await chrome.tabs.remove(id).catch(() => {});
           return;
         }
+        await joinGroup(id, group);
       }
       await delay(STAGGER_MS);
     }

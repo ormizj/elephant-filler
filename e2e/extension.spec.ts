@@ -1365,6 +1365,106 @@ test('Session: a new queue counts only itself, and turns a paused extension on u
   }
 });
 
+test('Tab groups: whatever the extension opens joins the group of the tab it was opened from', async () => {
+  test.setTimeout(60_000);
+  const waiting = queueSeedUrls().slice(0, 2);
+  await seedJobUrls(batchEntries(waiting));
+  await clearLearning();
+  const OPTIONS = `chrome-extension://${extId}/src/options/options.html`;
+
+  const anchor = await context.newPage();
+  await anchor.goto(OPTIONS);
+  await anchor.waitForFunction(() => document.body.dataset.ready === '1');
+  const group = await anchor.evaluate(async () => chrome.tabs.group({ tabIds: (await chrome.tabs.getCurrent())!.id! }));
+  const members = () => anchor.evaluate(async (groupId) => (await chrome.tabs.query({ groupId })).length, group);
+  /** Put an extension page into the group, as a tab the user keeps there. */
+  const intoGroup = (page: Page) => page.evaluate(async (groupId) => {
+    await chrome.tabs.group({ groupId, tabIds: (await chrome.tabs.getCurrent())!.id! });
+  }, group);
+  /** Press something that opens `count` tabs: every one of them is in the group. */
+  const opens = async (what: string, press: () => Promise<unknown>, count = 1): Promise<Page[]> => {
+    const before = await members();
+    const known = new Set(context.pages());
+    await press();
+    const fresh = () => context.pages().filter((p) => !known.has(p));
+    await expect.poll(() => fresh().length, { message: `${what}: opened`, timeout: 20_000 }).toBe(count);
+    await expect.poll(members, { message: `${what}: in the group`, timeout: 10_000 }).toBe(before + count);
+    return fresh();
+  };
+  const closeAll = (pages: Page[]) => Promise.all(pages.map((p) => p.close()));
+
+  try {
+    // Links and Preview on the Options page: the browser groups these itself.
+    await anchor.click('#tab-queue');
+    await showSection(anchor, 'postings-section');
+    await closeAll(await opens('a posting link', () => anchor.locator('#urls-list li a').first().click()));
+    await showSection(anchor, 'cleanup-section');
+    await closeAll(await opens('a Clean up link', () => anchor.locator('#cleanup-section li a').first().click()));
+    await anchor.click('#tab-help');
+    await showSection(anchor, 'sync-guide-section');
+    await context.route(/google\.com/, (route) => route.fulfill({ body: 'stub' }));
+    await closeAll(await opens('a sync guide link', () => anchor.locator('#sync-guide-steps a.guide-link').first().click()));
+    await anchor.click('#tab-profile');
+    await anchor.click('.seg-btn:has-text("Documents")');
+    await anchor.setInputFiles('#cv-input', { name: 'cv.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test cv') });
+    await expect(anchor.locator('#preview-cv')).toBeVisible();
+    await closeAll(await opens('Preview', () => anchor.click('#preview-cv')));
+
+    // Open all new: every one of them.
+    await anchor.click('#tab-queue');
+    await showSection(anchor, 'postings-section');
+    await opens('Open all new', () => anchor.click('#open-new'), waiting.length);
+    await anchor.click('#postings-undo');
+    await expect.poll(members, { timeout: 10_000 }).toBe(1);
+
+    // The menu beside a box: with no yes/no answer kept, a tick box's offers Options.
+    await anchor.evaluate(async (profile) => {
+      await chrome.storage.local.set({ profile: { ...profile, customFields: [] } });
+    }, PROFILE);
+    const [form] = await opens('a form', () => anchor.evaluate(async ([url, groupId]) => {
+      const tab = await chrome.tabs.create({ url: url as string });
+      await chrome.tabs.group({ groupId: groupId as number, tabIds: tab.id! });
+    }, [urlFor('questions'), group]));
+    await expect(form.locator('#q-email')).toHaveValue('ada@example.com', { timeout: 20_000 });
+    // Tabbed into, not clicked: a tick would be learned, and then there is an answer to offer.
+    await form.locator('#q-more').focus();
+    await form.keyboard.press('Tab');
+    await expect(form.locator('#q-weekends')).toBeFocused();
+    await fieldChip(form).click();
+    await closeAll(await opens('Options from the field menu', () => menuItem(form, BIND_TEXT.openOptions).click()));
+    await form.close();
+
+    // The popup, on a tab of its own here (it closes itself on the press, so it is
+    // counted out by hand): Queue opens a page in the group.
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extId}/src/popup/popup.html`);
+    await intoGroup(popup);
+    const opened = context.waitForEvent('page');
+    await popup.locator('#open-queue').click();
+    const queuePage = await opened;
+    await queuePage.waitForURL(/#queue/);
+    expect(await members()).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => queuePage.evaluate(async () => (await chrome.tabs.getCurrent())!.groupId)).toBe(group);
+    await queuePage.close();
+
+    // Options goes to the Options tab that is already in the group.
+    const again = await context.newPage();
+    await again.goto(`chrome-extension://${extId}/src/popup/popup.html`);
+    await intoGroup(again);
+    const count = context.pages().length;
+    await again.locator('#open-options').click();
+    await expect.poll(() => anchor.evaluate(async () => (await chrome.tabs.getCurrent())!.active)).toBe(true);
+    expect(context.pages().length).toBeLessThanOrEqual(count);
+  } finally {
+    await context.unroute(/google\.com/);
+    const { pathname } = new URL(waiting[0]);
+    await closeAll(context.pages().filter((p) => p !== anchor && p.url().includes(pathname)));
+    if (!anchor.isClosed()) await anchor.close();
+    await resetProfile();
+    await clearLearning();
+  }
+});
+
 test('Session: a posting the queue opens joins the tab group the queue is in', async () => {
   test.setTimeout(150_000);
   const urls = queueSeedUrls().slice(0, 5);

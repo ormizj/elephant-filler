@@ -1289,6 +1289,7 @@ async function initSettings(): Promise<void> {
   const keepInBrowser = $<HTMLInputElement>('keep-in-browser');
   const queueTurnsOn = $<HTMLInputElement>('queue-turns-on');
   const keepsGroup = $<HTMLInputElement>('queue-keeps-group');
+  const sameGroup = $<HTMLInputElement>('open-in-same-group');
   const openedFinish = $<HTMLInputElement>('opened-tabs-finish');
   const markStale = $<HTMLInputElement>('mark-stale');
   const carriesOn = $<HTMLInputElement>('queue-carries-on');
@@ -1313,6 +1314,7 @@ async function initSettings(): Promise<void> {
   keepInBrowser.checked = settings.keepInBrowser;
   queueTurnsOn.checked = settings.queueTurnsOn;
   keepsGroup.checked = settings.queueKeepsGroup;
+  sameGroup.checked = settings.openInSameGroup;
   openedFinish.checked = settings.openedTabsFinish;
   markStale.checked = settings.markStalePostings;
   carriesOn.checked = settings.queueCarriesOn;
@@ -1340,6 +1342,7 @@ async function initSettings(): Promise<void> {
       keepInBrowser: keepInBrowser.checked,
       queueTurnsOn: queueTurnsOn.checked,
       queueKeepsGroup: keepsGroup.checked,
+      openInSameGroup: sameGroup.checked,
       openedTabsFinish: openedFinish.checked,
       markStalePostings: markStale.checked,
       queueCarriesOn: carriesOn.checked,
@@ -1351,7 +1354,7 @@ async function initSettings(): Promise<void> {
 
   for (const control of [
     fillAuto, learnTyping, fieldMenu, splitPhones, latinNames, skipFiles, showPill, openCard, movablePill, keepInBrowser, queueTurnsOn, markStale,
-    keepsGroup, openedFinish, carriesOn, addToToday, webComponents, dropdowns, learnTicks, learnLong, waitUploads, holdScroll,
+    keepsGroup, sameGroup, openedFinish, carriesOn, addToToday, webComponents, dropdowns, learnTicks, learnLong, waitUploads, holdScroll,
   ]) {
     control.addEventListener('change', persist);
   }
@@ -1379,6 +1382,7 @@ async function initSettings(): Promise<void> {
   attachRowHelp(keepInBrowser, SETTINGS_HELP.keepInBrowser);
   attachRowHelp(queueTurnsOn, SETTINGS_HELP.queueTurnsOn);
   attachRowHelp(keepsGroup, SETTINGS_HELP.queueKeepsGroup);
+  attachRowHelp(sameGroup, SETTINGS_HELP.openInSameGroup);
   attachRowHelp(openedFinish, SETTINGS_HELP.openedTabsFinish);
   attachRowHelp(markStale, SETTINGS_HELP.markStalePostings);
   attachRowHelp(carriesOn, SETTINGS_HELP.queueCarriesOn);

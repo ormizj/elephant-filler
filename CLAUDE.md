@@ -1257,6 +1257,20 @@ that no longer exists is ignored. Joining is never fatal — a refusal leaves th
 open, ungrouped. A group goes with its last tab, and remaking one with its name and
 colour needs the `tabGroups` permission, which we do not ask for.
 
+**Every other tab the worker opens joins the group it was opened from**
+(`settings.openInSameGroup`, on by default, read only in `groupToOpenIn`;
+`background/tabGroup.ts` holds the group plumbing the queue shares: `liveGroup`,
+`joinGroup`, never fatal). The group is the sender tab's at the press, or — the popup is
+no tab — the one of the tab in front. `openOptions` (`background/openOptions.ts`): a deep
+link opens a new page there; plain Options goes to the Options tab already *in that
+group* (`runtime.getContexts`), never one in another, and from no group is
+`openOptionsPage` as ever. It sets no `openerTabId`: from a queue tab the page would be
+adopted as an employer's form (`adoptChildTab`). `openUrls` (Open all new) joins the
+group of the tab it was pressed in. **The Options page's own links and Preview need
+nothing**: Chrome puts a `target=_blank` or `window.open` tab in its opener's group (the
+E2E "Tab groups" holds all of them). A new `tabs.create` in the worker goes through
+`tabGroup.ts`.
+
 A posting with a tab on it is still `new` — there is no `opened` status — so the
 session record keeps **`opened`, every URL this session has opened**, and
 `nextToOpen` skips them (`seen`). Without it a tab whose finish lost a race would

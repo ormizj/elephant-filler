@@ -15,7 +15,7 @@ export default defineManifest({
   // a tab's url/title/favIconUrl, and nothing here reads them. `tabs.create`, `get`,
   // `query`, `remove`, `sendMessage`, `onCreated` (with `openerTabId`) and
   // `onRemoved` all work without it. Read a tab's URL and it has to come back.
-  // Nor `tabGroups`: the queue keeps to its tab group with `tabs.group`, `tab.groupId`
+  // Nor `tabGroups`: the tabs we open join a tab group with `tabs.group`, `tab.groupId`
   // and `tabs.query({ groupId })`, which need nothing. Only a group's name and colour do.
   permissions: ['storage', 'unlimitedStorage', 'identity'],
   // Already broad enough for googleapis.com; nothing was added for sync.

@@ -2,6 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+The product is **Elephant Filler** (it was Chromium Filler until 1.0.0, renamed because
+Google's branding rules keep its trademarks out of extension names). Everything a user
+sees says Elephant Filler, and so does the GitHub repo (`ormizj/elephant-filler`); the zip
+names, the log prefixes and the `chromium-filler-*` element ids keep the old name on purpose.
+
 ## Commands
 
 ```bash

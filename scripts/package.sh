@@ -74,7 +74,7 @@ Upload v${VERSION} to the Chrome Web Store:
 
   https://chrome.google.com/webstore/devconsole
 
-  1. Open "Chromium Filler" (item ${ITEM_ID}).
+  1. Open "Elephant Filler" (item ${ITEM_ID}).
   2. Package -> "Upload new package" -> choose ${STORE_OUT}
      (the -store zip; the other one is rejected for its wrapper folder).
   3. Check Store listing / Privacy for anything this version changed

@@ -489,7 +489,7 @@ export function phoneSplitLines(phone: string, local: string): PhoneSplitLine[] 
 }
 
 /** The pill's accessible name: what it is, and what pressing it does. */
-export const PILL_ARIA = 'Chromium Filler is on and learning on this page — open the report';
+export const PILL_ARIA = 'Elephant Filler is on and learning on this page — open the report';
 
 /**
  * The pill's accessible name as it stands: paused or on, and — on a queue tab — the
@@ -499,7 +499,7 @@ export function pillAria(p: {
   off?: boolean;
   queue?: { active?: boolean; done: number; total: number; batchName?: string };
 } = {}): string {
-  const head = p.off ? 'Chromium Filler is paused on this browser — open the report' : PILL_ARIA;
+  const head = p.off ? 'Elephant Filler is paused on this browser — open the report' : PILL_ARIA;
   if (!p.queue) return head;
   const count = p.queue.total > 0 ? `, ${p.queue.done} of ${p.queue.total} done` : '';
   return `${head}. ${queueStateText(p.queue, p.queue.batchName)}${count}`;

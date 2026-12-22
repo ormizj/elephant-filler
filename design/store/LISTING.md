@@ -23,8 +23,9 @@ allowed — obfuscation is what the policy bans — but Chrome's own review-proc
 page names "hard-to-review code" as a thing that draws extra scrutiny, and this
 extension already asks for `<all_urls>`. The reviewer gets the code as authored.
 
-The title and the short summary under it come from the package (`name` and
-`description` in `manifest.config.ts`), so they change only with an upload.
+The title ("Elephant Filler: Job Applications") and the short summary under it come from
+the package (`name` and `description` in `manifest.config.ts`), so they change only with
+an upload. The store icon is uploaded by hand: `public/icons/icon-128.png`.
 
 ---
 
@@ -41,7 +42,7 @@ The title and the short summary under it come from the package (`name` and
 ### Description
 
 ```
-Chromium Filler fills in job application forms with your saved details, CV included. Then it stops and shows you what it did. You check it over and press the site's own Submit button.
+Elephant Filler fills in job application forms with your saved details, CV included. Then it stops and shows you what it did. You check it over and press the site's own Submit button.
 
 It never submits anything for you.
 
@@ -93,7 +94,7 @@ YOUR DATA STAYS WITH YOU
 
 Everything is stored in your own browser. There is no account to create, no server and no analytics. Your data leaves your browser in only two ways: in the forms you submit yourself, and to your own Google Drive if you turn on sync.
 
-Open source: https://github.com/ormizj/chromium-filler
+Open source: https://github.com/ormizj/elephant-filler
 ```
 
 ### Screenshots (1280x800, up to 5)
@@ -124,7 +125,7 @@ posting (`demo/posting.html`), so they cannot drift from the UI.
 ### Single purpose
 
 ```
-Chromium Filler fills in job application forms with details the user has saved, and shows the user a review of what it filled. It never submits a form. Every other feature serves that purpose: remembering the answers the user types is how it fills questions it did not know, the queue decides which posting to open and fill next, and the optional sync keeps the user's saved details and job list the same in their other browser.
+Elephant Filler fills in job application forms with details the user has saved, and shows the user a review of what it filled. It never submits a form. Every other feature serves that purpose: remembering the answers the user types is how it fills questions it did not know, the queue decides which posting to open and fill next, and the optional sync keeps the user's saved details and job list the same in their other browser.
 ```
 
 ### Permission justifications
@@ -208,7 +209,7 @@ site, never by the extension.
 ### Privacy policy URL
 
 ```
-https://github.com/ormizj/chromium-filler/blob/main/PRIVACY.md
+https://github.com/ormizj/elephant-filler/blob/main/PRIVACY.md
 ```
 
 `PRIVACY.md` is in the repo root. Commit and push it before submitting — the
@@ -219,14 +220,14 @@ reviewer opens this URL, and it has to say what this page says.
 ## Test instructions
 
 No account is needed. The pages are this repo's own fixtures, on GitHub Pages: keep Pages
-enabled and the paths stable.
+enabled and the paths stable. Renaming the repo moves them, with no redirect.
 
 ```
 No login needed.
 1. Open the extension's Options > Profile. Enter a name, email and phone, and save. Under Documents, choose any PDF as the CV.
-2. Open https://ormizj.github.io/chromium-filler/test/fixtures/sample-form.html
+2. Open https://ormizj.github.io/elephant-filler/test/fixtures/sample-form.html
 Your details and CV are filled in. Press the pill, bottom right, to review.
-3. Open https://ormizj.github.io/chromium-filler/test/fixtures/sites/questions.html
+3. Open https://ormizj.github.io/elephant-filler/test/fixtures/sites/questions.html
 Type "1 month" in Notice period, press Tab: the pill says "Remembered". Reload: it is filled.
 It never submits.
 ```
@@ -235,7 +236,7 @@ It never submits.
 
 ## Distribution
 
-- **Visibility:** Unlisted
+- **Visibility:** Public (since 1.0.0; unlisted before)
 - **Regions:** all
 - Not for a Chrome OS device only; no Google Analytics.
 
@@ -243,10 +244,10 @@ It never submits.
 
 ## Two things to know
 
-**The name.** Google's brand guidelines reserve its trademarks for its own
-products, and "Chromium" is one of them. Unlisted lowers the odds it is noticed. If a
-reviewer raises it, the fix is a new `name` in `manifest.config.ts`, a rebuild, and a
-re-upload — the item, the ID and everything on this page survive.
+**The name.** It was Chromium Filler until 1.0.0. Google's branding rules keep its
+trademarks out of extension names, and Chromium is one, so it was changed before the
+listing went public. Elephant: it never forgets an answer. Evernote's logo is an elephant
+too, a head in profile on green, so keep ours facing front.
 
 **The extension ID and sync.** The ID above is fixed and permanent. Anyone
 setting up sync creates an OAuth client whose redirect URI is bound to it, so

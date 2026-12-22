@@ -2,7 +2,11 @@ import { defineManifest } from '@crxjs/vite-plugin';
 
 export default defineManifest({
   manifest_version: 3,
-  name: 'Chromium Filler',
+  // The part after the colon is for the store's search; everywhere else it is short.
+  // It was "Chromium Filler" until 1.0.0: Google's branding rules keep its trademarks out
+  // of extension names. The zips and the element ids kept the old one.
+  name: 'Elephant Filler: Job Applications',
+  short_name: 'Elephant Filler',
   version: '1.0.0',
   description: 'Fills job application forms on any site as they appear, learns from the answers you type, and never submits for you.',
   // `identity` is for syncing through a Google Drive app folder (see
@@ -27,8 +31,8 @@ export default defineManifest({
   // works as well. Paste the "key" field from a packed .crx, or from
   // `chrome://extensions` → Pack extension, to avoid that.
   // key: '<base64 public key>',
-  // The three review statuses — filled / to check / unmatched — as the report's own
-  // bars, on the warm-ink tile. Sources and the reasoning are in `design/icon/`.
+  // An elephant (it never forgets an answer) whose trunk is the review report's own
+  // three bars, on the warm-ink tile. The source is `design/icon/icon.svg`.
   // Chrome does not swap the action icon per toolbar theme, so one tile has to
   // survive both: the bars carry the DARK-block `--ok`/`--warn`/`--err`, because
   // the surface they sit on is dark.
@@ -39,12 +43,8 @@ export default defineManifest({
   // only reason bitmaps exist at all. Do not hand-edit a PNG — the next run of the
   // script silently overwrites it.
   //
-  // Below 64px the script re-derives the geometry on that size's own pixel grid
-  // rather than scaling: a scaled edge lands on a fractional pixel and renders as a
-  // grey smear, which at 16 is a fifth of the icon. There were hand-drawn per-size
-  // SVGs for a while and they are gone on purpose — three copies of one design is
-  // three things to remember to redraw together, and the first eyeballed 16 came
-  // out wider and stretched and read as a different icon beside the others.
+  // Below 64px the script puts the bars and the eyes on that size's own pixel grid
+  // rather than scaling them, or the thin gap between the bars blurs away.
   //
   // Worth knowing before optimising the 16: at 2x device pixel ratio Chrome draws
   // the toolbar button from icon-32.png, so on any HiDPI screen the 16 is only ever
@@ -57,7 +57,7 @@ export default defineManifest({
   },
   action: {
     default_popup: 'src/popup/popup.html',
-    default_title: 'Chromium Filler',
+    default_title: 'Elephant Filler',
     // Same four files as `icons`. Both keys are needed: `icons` is the extensions
     // page, the store listing and the puzzle-piece menu; `default_icon` is the
     // toolbar button. Omit this one and the toolbar falls back to a grey initial.

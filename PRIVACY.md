@@ -1,9 +1,9 @@
-# Privacy policy — Chromium Filler
+# Privacy policy — Elephant Filler
 
 Last updated: 22 December 2026
 
-Chromium Filler is a browser extension that fills in job application forms. It
-has no server, no account, and no analytics. Everything it knows is stored on the
+Elephant Filler is a browser extension that fills in job application forms. It
+was called Chromium Filler until version 1.0.0. It has no server, no account, and no analytics. Everything it knows is stored on the
 device it is installed on.
 
 ## What it stores, and where
@@ -120,4 +120,4 @@ with the date above updated.
 ## Contact
 
 Questions, or a privacy problem to report: open an issue at
-<https://github.com/ormizj/chromium-filler/issues>, or email ormizj@gmail.com.
+<https://github.com/ormizj/elephant-filler/issues>, or email ormizj@gmail.com.

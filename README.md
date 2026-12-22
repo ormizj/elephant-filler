@@ -1,4 +1,6 @@
-# Chromium Filler
+# Elephant Filler
+
+*Called Chromium Filler until 1.0.0. The release files keep the old name.*
 
 A Manifest V3 Chrome extension that fills job-application forms — **on every site,
 with no per-site setup** — and **learns from the answers you type**. It never

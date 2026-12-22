@@ -221,7 +221,7 @@ async function draw(file, size, body) {
   await page.waitForTimeout(500);
   await page.evaluate(() => scrollTo(0, 0));
   await page.waitForTimeout(300);
-  await capture(page, '5-answers', 'Chromium Filler — Options',
+  await capture(page, '5-answers', 'Elephant Filler — Options',
     'Every answer is yours to edit', 'Kept in your browser. No account, no server, no analytics.');
   await page.close();
 }
@@ -239,7 +239,7 @@ async function draw(file, size, body) {
   await page.waitForTimeout(1500);
   await page.bringToFront();
   await page.evaluate(() => scrollTo(0, 0));
-  await capture(page, '6-queue-options', 'Chromium Filler — Options',
+  await capture(page, '6-queue-options', 'Elephant Filler — Options',
     'See where your batch stands', 'How many are waiting, how many are done, and how many tabs to keep open.');
 
   const tab = opened[0];
@@ -265,7 +265,7 @@ for (const c of captures.sort((a, b) => a.name.localeCompare(b.name))) {
 
 const icon = (px) => ICON.replace('width="128" height="128"', `width="${px}" height="${px}"`);
 const promo = (w, h, px, name, tag, gap) => `<div class="promo" style="width:${w}px;height:${h}px">${icon(px)}
-  <h1 style="font-size:${name}px;margin-top:${gap}px">Chromium Filler</h1>
+  <h1 style="font-size:${name}px;margin-top:${gap}px">Elephant Filler</h1>
   <p style="font-size:${tag}px;margin-top:${Math.round(gap / 3)}px">Less typing, more applying.</p></div>`;
 await draw('promo-small.png', { width: 440, height: 280 }, promo(440, 280, 92, 34, 18, 20));
 await draw('promo-marquee.png', { width: 1400, height: 560 }, promo(1400, 560, 180, 76, 38, 38));

@@ -38,7 +38,7 @@ describe('compareVersions', () => {
 
 const MANIFEST = `export default defineManifest({
   manifest_version: 3,
-  name: 'Chromium Filler',
+  name: 'Elephant Filler',
   version: '0.1.1',
   description: 'x',
 });

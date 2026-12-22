@@ -7,41 +7,32 @@
  * Chrome will not take an SVG for `manifest.icons`, so bitmaps have to exist; this
  * is how they get made. Run it after editing the master, and commit what changes.
  *
+ * The icon is an elephant — it never forgets an answer — whose trunk is the review
+ * report's three bars. Every colour is a token (`src/ui/tokens.css`): the tile and
+ * eyes are the light `--fg`, the head the dark `--fg`, the bars the dark `--ok`,
+ * `--warn` and `--err`.
+ *
  * ## Why this is not just "scale the master down"
  *
- * Handing a 128 drawing to a rasteriser at 16 puts every edge on a fractional
- * pixel, and a fractional edge is a grey smear. Measured as the share of opaque
- * pixels that are neither the tile colour nor a bar colour:
- *
- *              scaled      snapped
- *      16px    20.9%   ->   5.1%
- *      32px     9.4%   ->   2.5%
- *      48px     6.3%   ->   2.9%
- *
- * So for the small sizes this re-derives the geometry on that size's own pixel
- * grid — same proportions, rounded so the edges land on whole pixels. From
- * SNAP_BELOW up the master is scaled verbatim, because by then the fractions are
- * a sub-pixel of a large shape and snapping would only introduce drift.
+ * Handing a 128 drawing to a rasteriser at 16 puts every edge on a fractional pixel,
+ * and a fractional edge is a grey smear: the 2.5-unit gap between the bars is a third
+ * of a pixel there. So below SNAP_BELOW the bars and the eyes are re-derived on that
+ * size's own pixel grid. The head is all curves, with no edge to snap, and is scaled.
+ * From SNAP_BELOW up the master is used verbatim.
  *
  * ## Why it is a script and not hand-drawn files
  *
- * There were per-size SVGs for 16/32/48 for a while. Three hand-drawn copies of
- * one design is three things to remember to redraw together, and the first
- * eyeballed 16 came out wider, tighter-margined and stretched down the canvas —
- * it read as a different icon next to the others. Deriving them means the master
- * is the only file anyone edits, and the sizes cannot drift apart.
+ * Three hand-drawn copies of one design is three things to remember to redraw
+ * together. Deriving them means the master is the only file anyone edits.
  *
  * ## Rounding rules (each one is a decision, not an accident)
  *
- * - Side margins are rounded once and used on BOTH sides, so the longest bar is
- *   whatever is left over. Rounding each edge independently makes them unequal.
- * - The shorter bars keep their RATIO to the longest (1 : .744 : .488), not their
- *   own fraction of the canvas — that is what holds the stepped shape together.
- * - Leftover vertical space splits with the extra pixel at the BOTTOM, which is
- *   the master's own bias (19 above, 20 below).
- * - Bar caps stay fully round (rx = h/2) at every size. At 16 a 3px bar has no
- *   pixels to curve through and the ends soften; that is accepted. Square ends
- *   make the pixels pure and read as hard and wrong beside the other sizes.
+ * - Bar widths are even, so each is centred on whole pixels, and each bar is at least
+ *   two pixels narrower than the one above: at 16 the taper is what says "trunk".
+ * - The gap is never less than one whole pixel, or the bars merge into one blur.
+ * - The stack is placed so the space under it matches the space over the head.
+ * - The dark line round the top bar is one pixel, and dropped at 16, where it would
+ *   cost the head a row it does not have.
  */
 import { chromium } from '@playwright/test';
 import { readFile, writeFile, mkdir, unlink } from 'node:fs/promises';
@@ -64,53 +55,45 @@ const TARGETS = [
 /** Below this, re-derive on the target's pixel grid; at or above it, scale. */
 const SNAP_BELOW = 64;
 
-/** Pull the tile and the three bars out of the master rather than duplicating them. */
+/** Pull the shapes out of the master rather than duplicating them. */
 async function readMaster() {
   const svg = await readFile(MASTER, 'utf8');
   const box = Number(/viewBox="0 0 (\d+)/.exec(svg)?.[1]);
-  const rects = [...svg.matchAll(/<rect([^>]*)\/>/g)].map(([, attrs]) => {
-    const at = (k) => {
-      const m = new RegExp(`${k}="([^"]+)"`).exec(attrs);
-      return m ? m[1] : undefined;
-    };
-    return {
-      x: Number(at('x') ?? 0), y: Number(at('y') ?? 0),
-      w: Number(at('width')), h: Number(at('height')),
-      rx: Number(at('rx') ?? 0), fill: at('fill'),
-    };
-  });
-  const [tile, ...bars] = rects;
-  if (!box || bars.length !== 3) throw new Error(`${MASTER}: expected a tile + 3 bars`);
-  return { box, tile, bars };
+  const attrsOf = (tag) => [...svg.matchAll(new RegExp(`<${tag}([^>]*)/>`, 'g'))].map(([, attrs]) =>
+    Object.fromEntries([...attrs.matchAll(/([\w-]+)="([^"]+)"/g)].map(([, k, v]) => [k, v])));
+  const [tile, ...bars] = attrsOf('rect');
+  const [head] = attrsOf('path');
+  const eyes = attrsOf('circle');
+  if (!box || !head || eyes.length !== 2 || bars.length !== 3) {
+    throw new Error(`${MASTER}: expected a tile, a head, two eyes and three bars`);
+  }
+  return { box, tile, head, eyes, bars };
 }
 
-/** The master's numbers, re-rounded onto an n-pixel grid. */
-function snap({ box, tile, bars }, n) {
+/** The master redrawn for an n-pixel canvas, its bars and eyes on whole pixels. */
+function snapped({ box, tile, head, eyes, bars }, n) {
   const k = n / box;
-  const margin = Math.round(bars[0].x * k);
-  const long = n - margin * 2;
-  const ratio = bars.map((b) => b.w / bars[0].w);
-  const h = Math.round(bars[0].h * k);
-  const pitch = Math.round((bars[1].y - bars[0].y) * k);
-  // Centre the stack, and give the odd pixel to the bottom (as the master does).
-  const top = Math.floor((n - (h + pitch * 2)) / 2);
-  return {
-    n,
-    tileRx: Math.round(tile.rx * k * 2) / 2,
-    bars: bars.map((b, i) => ({
-      x: margin, y: top + pitch * i,
-      w: i === 0 ? long : Math.round(long * ratio[i]),
-      h, rx: h / 2, fill: b.fill,
-    })),
-    tileFill: tile.fill,
-  };
+  const even = (v) => Math.round(v / 2) * 2;
+  const h = Math.round(bars[0].height * k);
+  const gap = Math.max(1, Math.round((bars[1].y - bars[0].y - bars[0].height) * k));
+  const last = bars[2];
+  const under = Math.round((box - last.y - last.height) * k);
+  const top = n - under - (h * 3 + gap * 2);
+  const widths = [];
+  for (const b of bars) widths.push(Math.min(even(b.width * k), (widths.at(-1) ?? Infinity) - 2));
+  const eye = Math.max(1, Math.round(eyes[0].r * 2 * k));
+  const eyeX = Math.round((eyes[0].cx - eyes[0].r) * k);
+  // Always a clear row of head between the eyes and the trunk.
+  const eyeY = Math.min(Math.round((eyes[0].cy - eyes[0].r) * k), top - eye - (n < 32 ? 1 : 2));
+  const outline = n < 32 ? '' : `<rect x="${(n - widths[0]) / 2 - 1}" y="${top - 1}" width="${widths[0] + 2}" height="${h + 2}" rx="${h / 2 + 1}" fill="${tile.fill}"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${n}" height="${n}" viewBox="0 0 ${n} ${n}">`
+    + `<rect width="${n}" height="${n}" rx="${Math.round(tile.rx * k * 2) / 2}" fill="${tile.fill}"/>`
+    + `<path transform="scale(${k})" d="${head.d}" fill="${head.fill}"/>`
+    + [eyeX, n - eyeX - eye].map((x) => `<rect x="${x}" y="${eyeY}" width="${eye}" height="${eye}" rx="${eye > 2 ? eye / 2 : 0}" fill="${eyes[0].fill}"/>`).join('')
+    + outline
+    + bars.map((b, i) => `<rect x="${(n - widths[i]) / 2}" y="${top + i * (h + gap)}" width="${widths[i]}" height="${h}" rx="${widths[i] > h ? h / 2 : 0}" fill="${b.fill}"/>`).join('')
+    + '</svg>';
 }
-
-const toSvg = ({ n, tileRx, tileFill, bars }) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${n}" height="${n}" viewBox="0 0 ${n} ${n}">` +
-  `<rect width="${n}" height="${n}" rx="${tileRx}" fill="${tileFill}"/>` +
-  bars.map((b) => `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.rx}" fill="${b.fill}"/>`).join('') +
-  `</svg>`;
 
 const master = await readMaster();
 const masterSvg = await readFile(MASTER, 'utf8');
@@ -127,7 +110,7 @@ await mkdir(dirname(tmp), { recursive: true });
 
 for (const { size, dir } of TARGETS) {
   const svg = size < SNAP_BELOW
-    ? toSvg(snap(master, size))
+    ? snapped(master, size)
     : masterSvg.replace(/width="\d+" height="\d+"/, `width="${size}" height="${size}"`);
 
   await writeFile(tmp, `<html><body style="margin:0">${svg}</body></html>`);

@@ -169,7 +169,7 @@ function indexPage() {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
-    <title>Chromium Filler — fixture scenarios</title>
+    <title>Elephant Filler — fixture scenarios</title>
     <style>
       body { font: 15px/1.6 system-ui, sans-serif; max-width: 780px; margin: 0 auto; padding: 24px 16px 64px; color: #111827; }
       h1 { font-size: 20px; margin: 0 0 4px; }
@@ -193,7 +193,7 @@ function indexPage() {
     </style>
   </head>
   <body>
-    <h1>Chromium Filler — fixture scenarios</h1>
+    <h1>Elephant Filler — fixture scenarios</h1>
     <p class="lead">One entry per addressable scenario. Load the unpacked extension from
       <code>dist/</code>, add your details in Options, then work down the list: each card
       says what should happen. No page here has a config — there are none.</p>

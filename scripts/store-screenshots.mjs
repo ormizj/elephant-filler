@@ -266,9 +266,9 @@ for (const c of captures.sort((a, b) => a.name.localeCompare(b.name))) {
 const icon = (px) => ICON.replace('width="128" height="128"', `width="${px}" height="${px}"`);
 const promo = (w, h, px, name, tag, gap) => `<div class="promo" style="width:${w}px;height:${h}px">${icon(px)}
   <h1 style="font-size:${name}px;margin-top:${gap}px">Chromium Filler</h1>
-  <p style="font-size:${tag}px;margin-top:${Math.round(gap / 3)}px">Fills job applications. Never submits them.</p></div>`;
-await draw('promo-small.png', { width: 440, height: 280 }, promo(440, 280, 92, 34, 16, 20));
-await draw('promo-marquee.png', { width: 1400, height: 560 }, promo(1400, 560, 180, 76, 32, 38));
+  <p style="font-size:${tag}px;margin-top:${Math.round(gap / 3)}px">Less typing, more applying.</p></div>`;
+await draw('promo-small.png', { width: 440, height: 280 }, promo(440, 280, 92, 34, 18, 20));
+await draw('promo-marquee.png', { width: 1400, height: 560 }, promo(1400, 560, 180, 76, 38, 38));
 
 await drawer.close();
 console.log(`\n${captures.length} screenshots and 2 promo tiles, from v${version}.`);

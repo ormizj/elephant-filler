@@ -181,20 +181,16 @@ rejected for it. If the dashboard still shows the box, uploading the package cle
   beside it.
 - **Authentication information** — only if the user sets up sync: the OAuth client ID
   and secret they enter, and the sign-in tokens Google returns, stay on their device.
+- **Health information** and **Financial and payment information** — nothing asks for
+  either, but an answer the user gives on a form is kept word for word, and employers
+  ask about disabilities and salary. Card fields are never filled or remembered.
 
-Not ticked: health, financial and payment, personal communications, location, user
-activity.
+Not ticked: personal communications, location, user activity.
 
 "User activity" is left unticked on purpose: it covers monitoring clicks,
 keystrokes, scrolling and the like. The extension reads only an answer the user has
 committed into a form input (the `change` event when they leave it) — never
 keystrokes, mouse movement or browsing activity.
-
-**Worth deciding:** the extension keeps any answer the user gives on a form,
-word for word. If an employer asks about salary expectations or a disability, that
-answer is kept too, on the device. Nothing asks for or looks for it, but ticking
-**Financial and payment information** and **Health information** would be the more
-cautious declaration.
 
 ### Certifications — tick all three
 
@@ -222,17 +218,17 @@ reviewer opens this URL, and it has to say what this page says.
 
 ## Test instructions
 
-No account is needed. The page is this repo's own fixture, on GitHub Pages: keep Pages
-enabled and the path stable.
+No account is needed. The pages are this repo's own fixtures, on GitHub Pages: keep Pages
+enabled and the paths stable.
 
 ```
 No login needed.
-1. Open the extension's Options > Profile. Enter a name, email and phone, press Save. Under Documents, choose any PDF as the CV.
-2. Open https://ormizj.github.io/chromium-filler/test/fixtures/sites/questions.html
-3. Known questions are filled. Press the pill, bottom right, for the review.
-4. Type "1 month" in Notice period and press Tab. The pill says "Remembered".
-5. Reload the page: Notice period is filled.
-The extension never presses Submit.
+1. Open the extension's Options > Profile. Enter a name, email and phone, and save. Under Documents, choose any PDF as the CV.
+2. Open https://ormizj.github.io/chromium-filler/test/fixtures/sample-form.html
+Your details and CV are filled in. Press the pill, bottom right, to review.
+3. Open https://ormizj.github.io/chromium-filler/test/fixtures/sites/questions.html
+Type "1 month" in Notice period, press Tab: the pill says "Remembered". Reload: it is filled.
+It never submits.
 ```
 
 ---

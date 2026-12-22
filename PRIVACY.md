@@ -19,7 +19,8 @@ All of the following is kept in `chrome.storage.local` on your own machine:
   recognised, it keeps your answer for that question: a link to one of your saved
   details if it is one, or else the answer itself, word for word. That covers short
   answers, longer text, choices from a list and tick boxes, whatever the question was
-  about. With it goes what it needs to recognise the question again: its wording and,
+  about — so if a form asks about your salary or your health and you answer, that
+  answer is kept too. With it goes what it needs to recognise the question again: its wording and,
   where needed, the box's name, its section, its options or the site, plus the site
   you first answered it on. Your edits to a saved cover letter or additional
   information are not kept, and neither is anything typed on a page where it

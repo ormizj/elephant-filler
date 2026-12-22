@@ -14,6 +14,7 @@ import { beforeEach, afterEach, describe, expect, it } from 'vitest';
 import { resetChromeMock } from '../../test/setup';
 import { FakeGoogle, REDIRECT_URI, idTokenFor } from '../../test/fakeGoogle';
 import { SYNC_SCOPES } from '../shared/syncConfig';
+import { isTransient } from './syncErrors';
 import { connect, disconnect, isConnected, connectedAccount, accessToken } from './googleAuth';
 
 const CLIENT = {
@@ -175,6 +176,20 @@ describe('accessToken', () => {
 
       await expect(accessToken()).rejects.toThrow();
       expect(await isConnected()).toBe(true);
+    });
+
+    it('marks those three as worth retrying, and a dead grant or a bad request as not', async () => {
+      const failing = () => accessToken().catch((e: unknown) => e);
+      for (const f of [
+        { offline: true }, { status: 502, rawBody: '<html>Bad Gateway</html>' }, { status: 500, error: 'backendError' },
+      ]) {
+        google.tokenFailure = f;
+        expect(isTransient(await failing())).toBe(true);
+      }
+      for (const error of ['invalid_request', 'invalid_grant']) {
+        google.tokenFailure = { status: 400, error };
+        expect(isTransient(await failing())).toBe(false);
+      }
     });
 
     it('disconnects only when Google says the grant is dead', async () => {

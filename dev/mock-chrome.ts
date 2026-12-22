@@ -363,7 +363,7 @@ function readSyncClientSync(): SyncClient {
 }
 
 /**
- * `&sync=synced|running|failed|expired|mismatch|never` — a connected account in that
+ * `&sync=synced|running|failed|retrying|expired|mismatch|never` — a connected account in that
  * state (`expired`: Google ended the sign-in, so no longer connected), for the sync badge in the Options top bar and the popup's footer line.
  * Without it the harness is never connected: there is no OAuth flow behind it.
  */
@@ -378,7 +378,13 @@ function fakeSyncState(): SyncState {
     const now = Date.now();
     switch (SYNC_MODE) {
       case 'running': return { ...connected, running: true, lastSyncAt: now - 20 * 60_000 };
-      case 'failed': return { ...connected, lastSyncAt: now - 3 * 3600_000, lastError: 'Could not reach Google Drive.' };
+      case 'failed': return { ...connected, lastSyncAt: now - 3 * 3600_000, lastError: 'Could not write the synced file: The user\'s Drive storage quota has been exceeded.' };
+      case 'retrying': return {
+        ...connected,
+        lastSyncAt: now - 3 * 3600_000,
+        lastError: 'Could not reach Google Drive. (Failed to fetch)',
+        retryAt: now + 5 * 60_000,
+      };
       case 'expired': return {
         ...connected,
         connected: false,

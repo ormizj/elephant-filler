@@ -1,7 +1,7 @@
 # Chrome Web Store submission — paste-ready copy
 
 Everything the dashboard asks for, in dashboard order. Item ID
-`ibdmodmpbhmemofnmgilhgealaeipkmd`. Last checked against the code at 0.6.0
+`ibdmodmpbhmemofnmgilhgealaeipkmd`. Last checked against the code at 1.0.0
 (22 December 2026).
 
 Limits: description 16,000 characters; single purpose and each permission
@@ -11,9 +11,9 @@ justification 1,000; test instructions 500. Every block below fits.
 
 ## Package
 
-Upload `../../chromium-filler-v0.6.0-store.zip`.
+Upload `../../chromium-filler-v1.0.0-store.zip`.
 
-**Not** `../../chromium-filler-v0.6.0.zip` — that one nests everything under a
+**Not** `../../chromium-filler-v1.0.0.zip` — that one nests everything under a
 `chromium-filler/` folder for GitHub / "Load unpacked", and the store does not
 descend into a wrapper. `npm run package` builds both, and fails loudly if
 the store archive has no `manifest.json` at its root.
@@ -145,6 +145,12 @@ The CV and cover letter are kept as files in chrome.storage.local so they can be
 
 ```
 Used only for the optional Google Drive sync, which does nothing until the user sets it up. chrome.identity.launchWebAuthFlow signs in with an OAuth client the user creates in their own Google Cloud project and enters in the options page; the extension ships no client of its own. It asks for the drive.appdata scope, a hidden folder for this app alone, so it cannot see any other file in the user's Drive, and for the account's email address, to show which account is connected. What syncs is the user's own extension data: details, answers and the questions they fill, CV and cover letter, job list and settings. The OAuth client and its tokens are never synced.
+```
+
+**alarms**
+
+```
+Used only for the optional Google Drive sync. When a sync fails because the network or Google is unavailable, one alarm is set to try that sync again a few minutes later, since the service worker is stopped while idle. It is cleared as soon as a sync succeeds. No alarm is ever set otherwise.
 ```
 
 **Host permission (`<all_urls>`)**

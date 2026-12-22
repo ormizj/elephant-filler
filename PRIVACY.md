@@ -58,7 +58,8 @@ browser: the on/off switch, the "Sync this browser" and "Sync automatically" swi
 and where the pill and the review card sit. Options → Sync lists exactly what syncs
 and what stays. Sync runs when you press "Sync now", once at browser startup, and —
 with "Sync automatically" on (the default) — a few seconds after anything that syncs
-changes on this browser, and when you open Options. Never on a timer.
+changes on this browser, and when you open Options. A sync that
+fails because Google cannot be reached is tried again until it gets through.
 
 ## Reading web pages
 

@@ -105,7 +105,15 @@ const TAB_IMPL = {
   },
 };
 
+/** Alarms set and not yet cleared, by name — the test's window on what will wake the worker. */
+export const alarms = new Map<string, { when?: number }>();
+
 const chromeMock = {
+  alarms: {
+    create: vi.fn(async (name: string, info: { when?: number }) => { alarms.set(name, info); }),
+    clear: vi.fn(async (name: string) => alarms.delete(name)),
+    onAlarm: { addListener: vi.fn(), removeListener: vi.fn() },
+  },
   storage: {
     local: makeStorageArea(),
     session: makeStorageArea(),
@@ -153,6 +161,7 @@ export async function resetChromeMock(): Promise<void> {
   chromeMock.tabs.group.mockImplementation(TAB_IMPL.group);
   await chromeMock.storage.local.clear();
   await chromeMock.storage.session.clear();
+  alarms.clear();
   openTabs.clear();
   removedListeners.clear();
   nextTabId = 1;

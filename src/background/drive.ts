@@ -17,6 +17,7 @@
 
 import { SYNC_FILENAME } from '../shared/syncConfig';
 import { accessToken } from './googleAuth';
+import { TransientSyncError, isTransientStatus } from './syncErrors';
 
 const FILES = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -43,9 +44,21 @@ export interface RemoteDocument {
 
 /** A concurrent write landed first. Re-read, re-merge, retry. */
 export class RemoteConflictError extends Error {
+  /** Losing every pass is bad timing, not a fault: worth a retry later. */
+  readonly transient = true;
+
   constructor() {
     super('The other device wrote first.');
     this.name = 'RemoteConflictError';
+  }
+}
+
+/** The network failing under `read`, said as that rather than as "Failed to fetch". */
+async function reaching<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (e) {
+    throw new TransientSyncError(`Could not reach Google Drive. (${(e as Error).message})`);
   }
 }
 
@@ -62,7 +75,7 @@ async function authed(url: string, init: RequestInit = {}): Promise<Response> {
   const send = async (token: string): Promise<Response> => {
     const headers = new Headers(init.headers);
     headers.set('Authorization', `Bearer ${token}`);
-    return fetch(url, { ...init, headers });
+    return reaching(() => fetch(url, { ...init, headers }));
   };
 
   const res = await send(await accessToken());
@@ -72,13 +85,18 @@ async function authed(url: string, init: RequestInit = {}): Promise<Response> {
 
 async function fail(res: Response, what: string): Promise<never> {
   let detail = `${res.status}`;
+  let reason: string | undefined;
   try {
-    const body = (await res.json()) as { error?: { message?: string } };
+    const body = (await res.json()) as {
+      error?: { message?: string; errors?: Array<{ reason?: string }> };
+    };
+    reason = body.error?.errors?.[0]?.reason;
     if (body.error?.message) detail = body.error.message;
   } catch {
     /* a non-JSON error body tells us nothing the status has not already. */
   }
-  throw new Error(`${what}: ${detail}`);
+  const message = `${what}: ${detail}`;
+  throw isTransientStatus(res.status, reason) ? new TransientSyncError(message) : new Error(message);
 }
 
 /**
@@ -118,7 +136,7 @@ export async function download(): Promise<RemoteDocument> {
   if (!file) return {};
   const res = await authed(`${FILES}/${file.id}?alt=media`);
   if (!res.ok) await fail(res, 'Could not read the synced file');
-  return { file, text: await res.text() };
+  return { file, text: await reaching(() => res.text()) };
 }
 
 async function create(text: string): Promise<RemoteFile> {

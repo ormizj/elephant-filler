@@ -90,9 +90,9 @@ async function bootPage(name: 'popup' | 'options'): Promise<void> {
     // The Queue view: Start's batch picker in the session panel, and Add to.
     batches: 'queue&at=urls-section',
     'add-to': 'queue&at=import-section',
-    // One row unticked under "linkedin"; Remove chosen (the red button); the question
+    // One row ticked under "linkedin"; Remove chosen (the red button); the question
     // it asks; and right after it, the line with the Undo.
-    'postings-unticked': 'queue&at=postings-section',
+    'postings-ticked': 'queue&at=postings-section',
     'postings-remove': 'queue&at=postings-section',
     'postings-remove-confirm': 'queue&at=postings-section',
     'postings-removed': 'queue&at=postings-section',
@@ -129,18 +129,27 @@ async function bootPage(name: 'popup' | 'options'): Promise<void> {
   // ADD_RESULT_MS — hover it to keep it for a screenshot.
   if (state.startsWith('postings-')) {
     const pause = () => new Promise((r) => setTimeout(r, 150));
+    const tickAll = async () => {
+      document.getElementById('postings-tick')?.click();
+      await pause();
+    };
     const act = async () => {
       if (state !== 'postings-confirm' && state !== 'postings-result') {
         const match = document.getElementById('url-match') as HTMLInputElement;
         match.value = 'linkedin';
         match.dispatchEvent(new Event('input', { bubbles: true }));
         await pause();
-        document.querySelector<HTMLInputElement>('#urls-list .row-tick')?.click();
-        if (state === 'postings-unticked') return;
+        if (state === 'postings-ticked') {
+          document.querySelector<HTMLInputElement>('#urls-list .row-tick')?.click();
+          return;
+        }
+        await tickAll();
         const action = document.getElementById('postings-action') as HTMLSelectElement;
         action.value = 'remove';
         action.dispatchEvent(new Event('change', { bubbles: true }));
         if (state === 'postings-remove') return;
+      } else {
+        await tickAll();
       }
       document.getElementById('postings-go')?.click();
       await pause();

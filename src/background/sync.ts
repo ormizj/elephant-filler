@@ -9,10 +9,12 @@
  * nothing. Serialized through a promise chain, the same way `session.ts` stops
  * two events claiming the same tab slot.
  *
- * There is no timer. Sync happens when the user asks, at browser startup, and —
- * with "Sync automatically" on — a few seconds after anything that syncs changes
- * here (`autoSync.ts`) and when Options opens. Every one of those is an event
- * that wakes the worker, which is why the extension needs no `alarms` permission.
+ * Nothing syncs on a schedule. Sync happens when the user asks, at browser startup,
+ * and — with "Sync automatically" on — a few seconds after anything that syncs
+ * changes here (`autoSync.ts`) and when Options opens. The one alarm is a **retry**:
+ * a run that failed for a reason time alone can clear (`syncErrors.ts`) sets it, and
+ * any run that settles the matter clears it. A `setTimeout` could not hold the wait,
+ * because an idle worker is stopped after half a minute.
  * The automatic ones go through `syncIfReady`, which never combines anyway.
  *
  * Every run checks whose data the far side holds before merging
@@ -34,8 +36,11 @@ import { emailMismatch, type EmailMismatch } from '../shared/syncIdentity';
 import { canonical } from '../shared/syncUnits';
 import { connect, connectedAccount, disconnect, isConnected } from './googleAuth';
 import { RemoteConflictError, download, upload, type RemoteFile } from './drive';
+import { isTransient, retryDelayMs } from './syncErrors';
 
 const KEY = 'syncStatus';
+/** The one-shot alarm that tries a failed sync again. */
+export const RETRY_ALARM = 'sync-retry';
 /** Enough to clear a collision; past that, something is wrong rather than busy. */
 const MAX_ATTEMPTS = 3;
 /** Past this, a `runningSince` is a worker that died mid-run, not a run. */
@@ -66,6 +71,8 @@ interface StoredStatus {
    * form would re-stamp the old values over what just arrived.
    */
   arrivedAt?: number;
+  /** A retry is due `at`, after `attempt` failures in a row. */
+  retry?: { attempt: number; at: number };
 }
 
 let chain: Promise<unknown> = Promise.resolve();
@@ -89,6 +96,26 @@ async function writeStatus(patch: Partial<StoredStatus>): Promise<void> {
   await chrome.storage.local.set({ [KEY]: { ...(await readStatus()), ...patch } });
 }
 
+/**
+ * Set the alarm for the next try. A retry still ahead keeps its time — a change
+ * made offline every few minutes must not keep pushing it away — and only a failure
+ * past it moves on to the next, longer wait. The alarm is set again either way: by
+ * name it replaces itself, and one lost to a restart comes back.
+ */
+async function scheduleRetry(): Promise<void> {
+  const pending = (await readStatus()).retry;
+  const now = Date.now();
+  const attempt = (pending?.attempt ?? 0) + 1;
+  const retry = pending && pending.at > now ? pending : { attempt, at: now + retryDelayMs(attempt) };
+  await writeStatus({ retry });
+  await chrome.alarms.create(RETRY_ALARM, { when: retry.at });
+}
+
+async function clearRetry(): Promise<void> {
+  await chrome.alarms.clear(RETRY_ALARM);
+  if ((await readStatus()).retry) await writeStatus({ retry: undefined });
+}
+
 export async function syncState(): Promise<SyncState> {
   const [status, account, client, connected] = await Promise.all([
     readStatus(), connectedAccount(), readSyncClient(), isConnected(),
@@ -102,6 +129,8 @@ export async function syncState(): Promise<SyncState> {
     lastError: status.lastError,
     running: !!status.runningSince && Date.now() - status.runningSince < RUN_STALE_MS,
     emailMismatch: status.emailMismatch,
+    // Long overdue, its alarm was lost (a browser restart): nothing is coming.
+    retryAt: status.retry && status.retry.at > Date.now() - RUN_STALE_MS ? status.retry.at : undefined,
   };
 }
 
@@ -122,7 +151,10 @@ export async function setSyncClient(input: Partial<SyncClient>): Promise<SyncSta
 
   const before = await readSyncClient();
   await saveSyncClient(client);
-  if (before.clientId !== client.clientId) await disconnect();
+  if (before.clientId !== client.clientId) {
+    await disconnect();
+    await clearRetry();
+  }
   await writeStatus({ lastError: undefined });
   return syncState();
 }
@@ -136,6 +168,7 @@ export async function connectAccount(): Promise<SyncState> {
 
 export async function disconnectAccount(): Promise<SyncState> {
   await disconnect();
+  await chrome.alarms.clear(RETRY_ALARM);
   await chrome.storage.local.remove(KEY);
   return syncState();
 }
@@ -175,7 +208,20 @@ export class EmailMismatchError extends Error {
  * retry re-reads a file the other side may just have written.
  */
 async function runSync(combineAnyway: boolean): Promise<SyncState> {
-  let arrived = false;
+  const pass = { arrived: false };
+  try {
+    return await mergeBothEnds(combineAnyway, pass);
+  } catch (e) {
+    // Merged in here, then the upload failed. The next run finds this browser
+    // already up to date, so if it is not said now an open Options page never hears.
+    if (pass.arrived && (await readStatus()).runningSince !== undefined) {
+      await writeStatus({ arrivedAt: Date.now() });
+    }
+    throw e;
+  }
+}
+
+async function mergeBothEnds(combineAnyway: boolean, pass: { arrived: boolean }): Promise<SyncState> {
   for (let attempt = 1; ; attempt++) {
     const remote = await download();
     const local = await buildSnapshot();
@@ -188,7 +234,7 @@ async function runSync(combineAnyway: boolean): Promise<SyncState> {
     // Read back at once, before the slow upload: a change made while the upload
     // is in flight must not be folded into the digest, or it would never go up.
     const applied = await buildSnapshot();
-    arrived ||= (await deviceFingerprint(applied)) !== (await deviceFingerprint(local));
+    pass.arrived ||= (await deviceFingerprint(applied)) !== (await deviceFingerprint(local));
     const body = { ...merged, schema: SYNC_SCHEMA };
     try {
       // Nothing new for the far side: leave its file (and its version) alone. The
@@ -202,7 +248,7 @@ async function runSync(combineAnyway: boolean): Promise<SyncState> {
         lastError: undefined,
         emailMismatch: undefined,
         localDigest: snapshotDigest(applied),
-        ...(arrived ? { arrivedAt: Date.now() } : {}),
+        ...(pass.arrived ? { arrivedAt: Date.now() } : {}),
       });
       return syncState();
     } catch (e) {
@@ -250,6 +296,8 @@ export async function syncNow(combineAnyway = false): Promise<SyncState> {
       await writeStatus({ runningSince: Date.now() });
       started = true;
       result = await runSync(combineAnyway);
+      await clearRetry();
+      result.retryAt = undefined;
     } catch (e) {
       const message = (e as Error).message;
       const mismatch = e instanceof EmailMismatchError ? e.mismatch : undefined;
@@ -258,6 +306,7 @@ export async function syncNow(combineAnyway = false): Promise<SyncState> {
       // the user cut off by disconnecting, which took the status away with it.
       if (started && (await readStatus()).runningSince !== undefined) {
         await writeStatus({ lastError: message, emailMismatch: mismatch });
+        await (isTransient(e) ? scheduleRetry() : clearRetry());
       }
       result = { ...(await syncState()), lastError: message, emailMismatch: mismatch };
     }
@@ -276,7 +325,7 @@ async function finishRun(): Promise<void> {
 }
 
 /** What woke an automatic sync. */
-export type AutoSyncReason = 'change' | 'open' | 'startup';
+export type AutoSyncReason = 'change' | 'open' | 'startup' | 'retry';
 
 /**
  * Sync if an automatic sync may run now — the one gate every sync the user did
@@ -286,7 +335,8 @@ export type AutoSyncReason = 'change' | 'open' | 'startup';
  * - it **never** combines anyway: two different profile emails stay refused
  *   until the user presses the button (or makes the emails agree);
  * - `change` and `open` need "Sync automatically"; the startup sync predates that
- *   setting and keeps running without it;
+ *   setting and keeps running without it, and a `retry` only finishes a sync that
+ *   was already due;
  * - `change` runs only if this browser differs from what the last sync left
  *   (`localDigest`) — the sync's own writes wake it too;
  * - `open` runs at most once a minute.
@@ -295,9 +345,11 @@ export type AutoSyncReason = 'change' | 'open' | 'startup';
  */
 export async function syncIfReady(reason: AutoSyncReason): Promise<void> {
   const settings = await getSettings();
-  if (!settings.syncEnabled) return;
-  if (reason !== 'startup' && !settings.syncAutomatically) return;
-  if (!(await isSyncConfigured()) || !(await isConnected())) return;
+  if (!settings.syncEnabled || !(await isSyncConfigured()) || !(await isConnected())) {
+    if (reason === 'retry') await clearRetry();
+    return;
+  }
+  if ((reason === 'change' || reason === 'open') && !settings.syncAutomatically) return;
   const status = await readStatus();
   if (reason === 'open' && status.lastSyncAt && Date.now() - status.lastSyncAt < OPEN_THROTTLE_MS) return;
   if (reason === 'change' && status.localDigest

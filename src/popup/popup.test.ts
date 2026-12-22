@@ -337,6 +337,13 @@ describe('sync line', () => {
     expect(line().textContent).toContain('Sync failed');
   });
 
+  it('says a failure it will retry as that, and not in red', async () => {
+    answerSync({ configured: true, connected: true, lastError: 'offline', retryAt: Date.now() + 60_000 });
+    await mountPopup(matched());
+    expect(line().textContent).toContain('Sync will retry');
+    expect(line().classList.contains('err')).toBe(false);
+  });
+
   it('is not there without a connected account — nothing to report', async () => {
     answerSync({ configured: false, connected: false });
     await mountPopup(matched());

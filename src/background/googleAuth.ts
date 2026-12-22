@@ -12,6 +12,7 @@
  * startup does not need the user present.
  */
 
+import { isTransientStatus } from './syncErrors';
 import {
   SYNC_SCOPES, clientProblem, readSyncClient, type SyncClient,
 } from '../shared/syncConfig';
@@ -31,6 +32,11 @@ interface StoredAuth {
 }
 
 export class SyncAuthError extends Error {}
+
+/** Google could not be reached, or answered "not now": the sign-in itself is fine. */
+export class SyncAuthTransientError extends SyncAuthError {
+  readonly transient = true;
+}
 
 /**
  * Google has refused the grant itself — revoked consent, or a client that no
@@ -144,6 +150,8 @@ async function postToken(body: Record<string, string>): Promise<TokenResponse> {
 
   const detail = data?.error_description ?? data?.error ?? `Token request failed (${res.status})`;
   if (data?.error && DEAD_GRANT.has(data.error)) throw new SyncAuthRevokedError(detail);
+  // No JSON at all is a proxy or a captive portal talking, whatever its status.
+  if (!data || isTransientStatus(res.status)) throw new SyncAuthTransientError(detail);
   throw new SyncAuthError(detail);
 }
 
@@ -257,7 +265,7 @@ export async function accessToken(forceRefresh = false): Promise<string> {
       throw new SyncAuthError(`Google sign-in expired — connect again. (${e.message})`);
     }
     if (e instanceof SyncAuthError) throw e;
-    throw new SyncAuthError(`Could not reach Google to refresh the sign-in. (${(e as Error).message})`);
+    throw new SyncAuthTransientError(`Could not reach Google to refresh the sign-in. (${(e as Error).message})`);
   }
   if (!token.access_token) throw new SyncAuthError('Google did not return an access token.');
 

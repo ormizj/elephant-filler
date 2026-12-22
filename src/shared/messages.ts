@@ -157,6 +157,8 @@ export interface SyncState {
   account?: string;
   lastSyncAt?: number;
   lastError?: string;
+  /** The last failure can pass by itself, and is tried again then. */
+  retryAt?: number;
   /** A sync is running right now — the badge's "Syncing…". */
   running?: boolean;
   /**

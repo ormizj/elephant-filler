@@ -3,12 +3,12 @@ import { defineManifest } from '@crxjs/vite-plugin';
 export default defineManifest({
   manifest_version: 3,
   name: 'Chromium Filler',
-  version: '0.6.0',
+  version: '1.0.0',
   description: 'Fills job application forms on any site as they appear, learns from the answers you type, and never submits for you.',
   // `identity` is for syncing through a Google Drive app folder (see
-  // src/shared/syncConfig.ts). Deliberately no `alarms`: sync runs on Sync now, at
-  // browser startup, and (with "Sync automatically") a few seconds after a change
-  // and when Options opens — all events that wake the worker, never a timer. No `scripting`
+  // src/shared/syncConfig.ts). `alarms` is for one thing: trying a sync again that failed
+  // for want of a network (`scheduleRetry` in src/background/sync.ts) — the wait is minutes,
+  // and an idle worker is stopped after half of one. Nothing runs on a schedule. No `scripting`
   // or `activeTab` either: the content script is declared below, and the popup
   // reaches the page with `tabs.sendMessage`, which the host permission covers.
   // No `tabs` either (the Web Store rejected 0.5.0 for it, unused): it only exposes
@@ -17,7 +17,7 @@ export default defineManifest({
   // `onRemoved` all work without it. Read a tab's URL and it has to come back.
   // Nor `tabGroups`: the tabs we open join a tab group with `tabs.group`, `tab.groupId`
   // and `tabs.query({ groupId })`, which need nothing. Only a group's name and colour do.
-  permissions: ['storage', 'unlimitedStorage', 'identity'],
+  permissions: ['storage', 'unlimitedStorage', 'identity', 'alarms'],
   // Already broad enough for googleapis.com; nothing was added for sync.
   host_permissions: ['<all_urls>'],
   // A `key` pins the extension ID. Unpacked, the ID is derived from the install

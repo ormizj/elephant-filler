@@ -9,13 +9,14 @@
  */
 
 import { beforeEach, afterEach, describe, expect, it } from 'vitest';
-import { resetChromeMock } from '../../test/setup';
+import { alarms, resetChromeMock } from '../../test/setup';
 import { FakeGoogle } from '../../test/fakeGoogle';
 import { SYNC_SCHEMA, type Snapshot } from '../shared/syncState';
 import type { JobUrlEntry } from '../shared/types';
 import { getJobUrls, getProfile, saveProfile } from '../shared/storage';
+import { RETRY_ALARM } from './sync';
 import {
-  connectAccount, disconnectAccount, setSyncClient, syncNow, syncOnStartup, syncState,
+  connectAccount, disconnectAccount, setSyncClient, syncIfReady, syncNow, syncOnStartup, syncState,
 } from './sync';
 
 const CLIENT = {
@@ -139,6 +140,146 @@ describe('what a failure leaves behind, for the badge and the Sync tab', () => {
     const s = await syncState();
     expect(s.connected).toBe(false);
     expect(s.lastError).toBeUndefined();
+  });
+});
+
+describe('trying a failed sync again', () => {
+  const MIN = 60_000;
+  const wait = () => Math.round((alarms.get(RETRY_ALARM)!.when! - Date.now()) / MIN);
+  const patchStatus = async (patch: object) => {
+    const { syncStatus } = await chrome.storage.local.get('syncStatus');
+    await chrome.storage.local.set({ syncStatus: { ...syncStatus, ...patch } });
+  };
+  /** The alarm's time comes: what the worker does when it rings. */
+  const ring = async () => {
+    const { syncStatus } = await chrome.storage.local.get('syncStatus');
+    await patchStatus({ retry: { ...syncStatus.retry, at: Date.now() - 1 } });
+    alarms.delete(RETRY_ALARM);
+    await syncIfReady('retry');
+  };
+
+  beforeEach(ready);
+
+  it('sets a retry when offline, and the retry sends the change and clears it', async () => {
+    await saveProfile({ ...(await getProfile()), values: { firstName: 'Ada' } });
+    google.driveFailure = { offline: true };
+    const s = await syncNow();
+    expect(s.lastError).toMatch(/could not reach google drive/i);
+    expect(s.retryAt).toBe(alarms.get(RETRY_ALARM)!.when);
+    expect(wait()).toBe(1);
+
+    google.driveFailure = undefined;
+    await ring();
+    expect(google.stored).toContain('Ada');
+    expect(alarms.size).toBe(0);
+    const after = await syncState();
+    expect(after.retryAt).toBeUndefined();
+    expect(after.lastError).toBeUndefined();
+  });
+
+  it('waits longer after each failed retry, up to a quarter of an hour', async () => {
+    google.driveFailure = { status: 503 };
+    await syncNow();
+    const waits = [wait()];
+    for (let i = 0; i < 4; i++) { await ring(); waits.push(wait()); }
+    expect(waits).toEqual([1, 2, 5, 15, 15]);
+  });
+
+  it('retries when the sign-in could not be refreshed for want of a network', async () => {
+    await chrome.storage.local.set({
+      syncAuth: { ...(await chrome.storage.local.get('syncAuth')).syncAuth, expiresAt: 0 },
+    });
+    google.tokenFailure = { offline: true };
+    await syncNow();
+    expect(alarms.has(RETRY_ALARM)).toBe(true);
+  });
+
+  it('leaves the pending time alone when another sync fails before it', async () => {
+    google.driveFailure = { offline: true };
+    await syncNow();
+    const at = Date.now() + 40_000;
+    await patchStatus({ retry: { attempt: 1, at } });
+    await syncIfReady('change');
+    expect((await syncState()).retryAt).toBe(at);
+    expect(alarms.get(RETRY_ALARM)!.when).toBe(at);
+  });
+
+  it('is cleared by any sync that succeeds first', async () => {
+    google.driveFailure = { offline: true };
+    await syncNow();
+    google.driveFailure = undefined;
+    await syncNow();
+    expect(alarms.size).toBe(0);
+  });
+
+  it('sets none for a failure only the user can clear, and drops one already set', async () => {
+    google.driveFailure = { offline: true };
+    await syncNow();
+    google.driveFailure = { status: 403, reason: 'accessNotConfigured' };
+    const s = await syncNow();
+    expect(s.lastError).toBeDefined();
+    expect(s.retryAt).toBeUndefined();
+    expect(alarms.size).toBe(0);
+  });
+
+  it('sets none when Google ends the sign-in', async () => {
+    google.expireAccessTokens();
+    google.revokedRefreshTokens.add(google.refreshToken);
+    expect((await syncNow()).lastError).toMatch(/connect again/i);
+    expect(alarms.size).toBe(0);
+  });
+
+  it('sets none for two different profile emails, and never combines them itself', async () => {
+    await saveProfile({ ...(await getProfile()), values: { email: 'ada@example.com' } });
+    google.seed(JSON.stringify(snapshot([], { 'profile.values.email': { at: 1, value: 'grace@example.com' } })));
+    google.driveFailure = { offline: true };
+    await syncNow(true);
+    google.driveFailure = undefined;
+    await ring();
+    expect((await syncState()).emailMismatch).toBeDefined();
+    expect(alarms.size).toBe(0);
+  });
+
+  it('finishes the sync that failed with "Sync automatically" off', async () => {
+    await chrome.storage.local.set({ settings: { syncEnabled: true, syncAutomatically: false } });
+    google.driveFailure = { offline: true };
+    await syncNow();
+    google.driveFailure = undefined;
+    await ring();
+    expect(google.stored).toBeDefined();
+  });
+
+  it('is dropped when sync is off by the time it rings', async () => {
+    google.driveFailure = { offline: true };
+    await syncNow();
+    const calls = google.driveCalls.length;
+    await chrome.storage.local.set({ settings: { syncEnabled: false } });
+    await syncIfReady('retry');
+    expect(google.driveCalls).toHaveLength(calls);
+    expect(alarms.size).toBe(0);
+    expect((await syncState()).retryAt).toBeUndefined();
+  });
+
+  it('is dropped on Disconnect, and when the OAuth client changes', async () => {
+    google.driveFailure = { offline: true };
+    await syncNow();
+    await disconnectAccount();
+    expect(alarms.size).toBe(0);
+
+    await ready();
+    await syncNow();
+    expect(alarms.size).toBe(1);
+    await setSyncClient({ clientId: '9999.apps.googleusercontent.com', clientSecret: 'GOCSPX-other' });
+    expect(alarms.size).toBe(0);
+  });
+
+  it('still tells an open Options page what arrived when only the upload failed', async () => {
+    google.seed(JSON.stringify(snapshot([], { 'profile.values.city': { at: 1, value: 'London' } })));
+    await saveProfile({ ...(await getProfile()), values: { firstName: 'Ada' } });
+    google.driveFailure = { on: 'upload', status: 503 };
+    await syncNow();
+    expect((await getProfile()).values.city).toBe('London');
+    expect((await chrome.storage.local.get('syncStatus')).syncStatus.arrivedAt).toBeDefined();
   });
 });
 

@@ -321,6 +321,17 @@ select:not([multiple]) {
   --i: var(--icon-dash);
 }
 
+/* The sync state beside its words (Options badge, popup footer). A whole-pixel line,
+   and the dot half a pixel down: centred on the capitals, not on the line box. */
+.cf-sync {
+  line-height: 17px;
+}
+.cf-sync .cf-dot {
+  width: 12px;
+  height: 12px;
+  top: 0.5px;
+}
+
 /**
  * The counts and the key, in one line. Three colours mean nothing on their own,
  * and as a separate legend the key sat *below* the rows it explains — past the

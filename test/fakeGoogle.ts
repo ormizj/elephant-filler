@@ -69,6 +69,16 @@ export interface TokenFailure {
   offline?: boolean;
 }
 
+/** An injected Drive failure. */
+export interface DriveFailure {
+  /** Only requests to this half; every Drive request when absent. */
+  on?: 'read' | 'upload';
+  offline?: boolean;
+  status?: number;
+  /** `error.errors[0].reason`, which is what tells one 403 from another. */
+  reason?: string;
+}
+
 function base64url(s: string): string {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -124,6 +134,7 @@ export class FakeGoogle {
   /* --- knobs --- */
   authFlow: AuthFlowOutcome = { kind: 'code' };
   tokenFailure?: TokenFailure;
+  driveFailure?: DriveFailure;
   /** Omit the id_token, i.e. an account whose email never arrives. */
   withIdToken = true;
   email = 'someone@example.com';
@@ -231,6 +242,14 @@ export class FakeGoogle {
       body: typeof init?.body === 'string' ? init.body : undefined,
     };
     this.driveCalls.push(seen);
+
+    const failure = this.driveFailure;
+    if (failure && (!failure.on || (failure.on === 'upload') === url.includes('/upload/'))) {
+      if (failure.offline) throw new TypeError('Failed to fetch');
+      const status = failure.status ?? 500;
+      const message = failure.reason ?? 'Backend Error';
+      return jsonRes(status, { error: { code: status, message, errors: [{ reason: failure.reason }] } });
+    }
 
     const auth = this.checkAuth(seen);
     if (auth) return auth;

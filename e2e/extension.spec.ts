@@ -1383,6 +1383,7 @@ test('Tab groups: whatever the extension opens joins the group of the tab it was
     // Open: every waiting one of them.
     await anchor.click('#tab-queue');
     await showSection(anchor, 'postings-section');
+    await anchor.click('#postings-tick');
     await opens('Open', () => anchor.click('#postings-go'), waiting.length);
     await anchor.click('#postings-undo');
     await expect.poll(members, { timeout: 10_000 }).toBe(1);
@@ -2369,6 +2370,50 @@ test('Sync: a failure that ended the sign-in turns the badge red, and its press 
   });
 });
 
+test('Sync: with no network it says it will retry, and the real alarm runs that retry', async () => {
+  test.setTimeout(90_000);
+  await onExtensionPage(async (page) => {
+    const worker = context.serviceWorkers()[0];
+    const retry = () => page.evaluate(async () => (
+      (await chrome.storage.local.get('syncStatus')).syncStatus?.retry as { attempt: number; at: number } | undefined
+    ));
+    // Offline for the worker alone, so nothing here ever reaches Google.
+    await worker.evaluate(() => {
+      const w = self as unknown as { realFetch: typeof fetch };
+      w.realFetch = self.fetch;
+      self.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+    });
+    try {
+      await page.evaluate(() => chrome.storage.local.set({
+        syncClient: { clientId: '1234.apps.googleusercontent.com', clientSecret: 'x' },
+        syncAuth: { refreshToken: 'r', accessToken: 'a', expiresAt: Date.now() + 3_600_000, account: 'ada@example.com' },
+      }));
+      await page.click('#tab-sync');
+      await page.click('#sync-now');
+
+      const badge = page.locator('#sync-badge');
+      await expect(badge).toHaveText('Sync will retry');
+      await expect(badge).not.toHaveClass(/\berr\b/);
+      await expect(page.locator('#sync-problem')).toContainText('tries again by itself at');
+      expect((await retry())?.attempt).toBe(1);
+
+      // Its time comes early: the alarm itself, not a call, has to start the run.
+      await page.evaluate(async () => {
+        const { syncStatus } = await chrome.storage.local.get('syncStatus');
+        await chrome.storage.local.set({ syncStatus: { ...syncStatus, retry: { attempt: 1, at: Date.now() } } });
+        await chrome.alarms.create('sync-retry', { when: Date.now() + 100 });
+      });
+      await expect.poll(async () => (await retry())?.attempt, { timeout: 45_000 }).toBe(2);
+    } finally {
+      await page.evaluate(async () => {
+        await chrome.alarms.clearAll();
+        await chrome.storage.local.remove(['syncStatus', 'syncAuth', 'syncClient']);
+      });
+      await worker.evaluate(() => { self.fetch = (self as unknown as { realFetch: typeof fetch }).realFetch; });
+    }
+  });
+});
+
 test('Sync: turning the switch off hides the Google controls, not the list or the backup', async () => {
   await onExtensionPage(async (page) => {
     await page.click('#tab-sync');
@@ -2545,6 +2590,7 @@ test('Options: Show more adds a hundred, Remove counts every match, and the bar 
     const more = page.locator('#show-more');
     await expect(rows).toHaveCount(10);
     await page.selectOption('#postings-action', 'remove');
+    await page.click('#postings-tick');
     await expect(page.locator('#postings-go')).toHaveText('Remove 250 postings');
     await more.click();
     await expect(rows).toHaveCount(110);
@@ -2604,7 +2650,7 @@ test('Options: done postings in batches older than the latest queue\'s are Stale
       await expect(page.locator('#urls-list li')).toHaveCount(2);
 
       // Removing them: chosen in the bar, asked first, undone.
-      await removeTicked(page);
+      await removeShown(page);
       await expect(page.locator('#postings-result-text')).toHaveText('Removed 2 postings');
       await expect(chip('Stale')).toHaveText('Stale 0');
       await page.click('#postings-undo');
@@ -2617,14 +2663,15 @@ test('Options: done postings in batches older than the latest queue\'s are Stale
   }
 });
 
-/** Remove, chosen in the Postings action bar and answered. */
-async function removeTicked(page: Page): Promise<void> {
+/** Every posting the filters show ticked, then Remove chosen in the action bar and answered. */
+async function removeShown(page: Page): Promise<void> {
+  await page.click('#postings-tick');
   await page.selectOption('#postings-action', 'remove');
   await page.click('#postings-go');
   await page.click('#postings-really');
 }
 
-test('Options: Remove takes the ticked rows a keyword shows, keeps an unticked one, and its Undo puts the rest back in place', async () => {
+test('Options: Remove takes the ticked rows a keyword shows, keeps the others, and its Undo puts them back in place', async () => {
   const at = Date.now() - 3_600_000;
   await seedJobUrls([
     jobEntry('https://www.linkedin.com/jobs/view/1', { addedAt: at, history: [{ status: 'new', at }] }),
@@ -2648,12 +2695,17 @@ test('Options: Remove takes the ticked rows a keyword shows, keeps an unticked o
     await expect(page.locator('#urls-list li')).toHaveCount(2);
     await expect(page.locator('#urls-list')).not.toContainText('3-remote');
 
-    // Untick one: the count, the button and the row say it stays.
-    await page.locator('#urls-list li', { hasText: 'view/2' }).locator('.row-tickbox').click();
+    // Nothing is ticked to begin with; the action can be chosen first, but not pressed.
+    await expect(page.locator('#url-summary')).toHaveText('None of 2 ticked');
+    await page.selectOption('#postings-action', 'remove');
+    await expect(page.locator('#postings-go')).toHaveText('Remove');
+    await expect(page.locator('#postings-go')).toBeDisabled();
+
+    // Tick one: the count and the button say what goes.
+    await page.locator('#urls-list li', { hasText: 'view/1' }).locator('.row-tickbox').click();
     const tickAll = page.locator('#postings-tick');
     await expect(page.locator('#url-summary')).toHaveText('1 of 2 ticked');
     expect(await tickAll.evaluate((el: HTMLInputElement) => el.indeterminate)).toBe(true);
-    await page.selectOption('#postings-action', 'remove');
     await expect(page.locator('#postings-go')).toHaveText('Remove 1 posting');
 
     // Remove asks first even for one; Cancel takes nothing and gives the focus back.
@@ -2678,12 +2730,14 @@ test('Options: Remove takes the ticked rows a keyword shows, keeps an unticked o
     await page.click('#postings-undo');
     await expect(page.locator('#url-status button[data-view="any"] .cf-count')).toHaveText('2');
     await expect(page.locator('#postings-result')).toBeHidden();
+    // Ticked again, as it was.
+    await expect(page.locator('#url-summary')).toHaveText('1 of 2 ticked');
 
     // Clear filters leaves the ticks alone; the box over the list ticks every row shown,
     // and a second press unticks them.
     await page.click('#url-reset');
     await expect(page.locator('#url-reset')).toBeHidden();
-    await expect(page.locator('#url-summary')).toHaveText('3 of 4 ticked');
+    await expect(page.locator('#url-summary')).toHaveText('1 of 4 ticked');
     await tickAll.click();
     await expect(page.locator('#url-summary')).toHaveText('4 postings, all ticked');
     await tickAll.click();
@@ -2757,7 +2811,7 @@ test('Options: Add to keeps adding to the batch a press began, starts on today\'
     // Picking one shows its postings; Any batch, every batch's.
     await postingsBatch.selectOption((await waiting.getAttribute('value'))!);
     await expect(page.locator('#urls-list li')).toHaveCount(2);
-    await expect(page.locator('#url-summary')).toHaveText('2 postings, all ticked');
+    await expect(page.locator('#url-summary')).toHaveText('None of 2 ticked');
     await postingsBatch.selectOption('');
     await expect(page.locator('#urls-list li')).toHaveCount(6);
 
@@ -2772,7 +2826,7 @@ test('Options: Add to keeps adding to the batch a press began, starts on today\'
     await expect(page.locator('#urls-list li')).toHaveCount(4);
     await expect(page.locator('#urls-list')).not.toContainText('second.example');
 
-    await removeTicked(page);
+    await removeShown(page);
     await expect(page.locator('#postings-result-text')).toHaveText('Removed 4 postings');
     // The emptied batch is gone from the list, and the choice falls back to every batch.
     await expect(batch.locator('option')).toHaveCount(2);
@@ -2875,7 +2929,7 @@ test('Options: status and dates narrow the postings, with counts that match', as
       await expect(page.locator('#urls-list')).toContainText('old-stale');
       // The chips count what the other filters leave.
       await expect(chip('Any')).toHaveText('Any 1');
-      await expect(page.locator('#url-summary')).toHaveText('1 posting, ticked');
+      await expect(page.locator('#url-summary')).toHaveText('None of 1 ticked');
       await expect(page.locator('#url-range-text')).toHaveText(/^Added .* or earlier$/);
 
       // A one-press chip fills the boxes, and says so in words.
@@ -2961,11 +3015,11 @@ test('Options: the queue filters and searches, and Remove can be undone', async 
 
     // Filter chips carry their own counts, so the filter is legible before it
     // is pressed.
-    await expect(page.locator('#url-summary')).toHaveText('2 postings, all ticked');
+    await expect(page.locator('#url-summary')).toHaveText('None of 2 ticked');
     await page.click('#url-status button[data-view="done"]');
     await expect(page.locator('#urls-list li')).toHaveCount(1);
     await expect(page.locator('#urls-list')).toContainText('beta.example');
-    await expect(page.locator('#url-summary')).toHaveText('1 posting, ticked');
+    await expect(page.locator('#url-summary')).toHaveText('None of 1 ticked');
 
     await page.click('#url-status button[data-view="any"]');
     // Link has: words in the link.
@@ -2985,7 +3039,7 @@ test('Options: the queue filters and searches, and Remove can be undone', async 
     await expect(page.locator('#urls-list li')).toHaveCount(2);
     await page.click('#url-reset');
     await expect(page.locator('#url-from')).toHaveValue('');
-    await expect(page.locator('#url-summary')).toHaveText('2 postings, all ticked');
+    await expect(page.locator('#url-summary')).toHaveText('None of 2 ticked');
 
     await page.click('#urls-list li:has-text("alpha.example") button:has-text("Remove")');
     await expect(page.locator('#urls-list li')).toHaveCount(1);
@@ -3015,6 +3069,8 @@ test('Options: Open opens the ticked waiting postings shown — every batch or t
       await page.click('#tab-queue');
       await showSection(page, 'postings-section');
       const button = page.locator('#postings-go');
+      await expect(button).toBeDisabled();
+      await page.click('#postings-tick');
       // No batch picked: every batch's waiting postings, counted in the words.
       await expect(button).toHaveText('Open 4 postings');
       await expect(button).toBeEnabled();
@@ -3053,6 +3109,8 @@ test('Options: Open opens the ticked waiting postings shown — every batch or t
       await button.click();
       await expect(page.locator('#postings-confirm')).toBeHidden();
       await expect(page.locator('#postings-result-text')).toHaveText('Opened 4 postings');
+      // What it opened is unticked: a second press cannot open it again.
+      await expect(button).toBeDisabled();
       // Held while the pointer is on it, so the Undo is still there below.
       await page.hover('#postings-result');
       await expect.poll(() => opened().map((p) => p.url()).sort()).toEqual([a1, a2, a3, b1].sort());
@@ -3098,6 +3156,7 @@ test('Options: Mark done marks the ticked waiting postings — past ten Open and
     const go = page.locator('#postings-go');
     const action = page.locator('#postings-action');
     const confirm = page.locator('#postings-confirm');
+    await page.click('#postings-tick');
     await expect(action.locator('option')).toHaveText(['Open in tabs (12)', 'Mark done (12)', 'Remove (12)']);
 
     // Twelve: Open asks first, and says what closing a tab will do.
@@ -3128,7 +3187,7 @@ test('Options: Mark done marks the ticked waiting postings — past ten Open and
     // Back on Open, with nothing waiting to open or mark.
     await expect(action).toHaveValue('open');
     await expect(go).toBeDisabled();
-    await expect(action.locator('option[value="done"]')).toHaveJSProperty('disabled', true);
+    await expect(action.locator('option[value="done"]')).toHaveText('Mark done (0)');
 
     // Undo: each one back to New, in its own batch.
     await page.click('#postings-undo');

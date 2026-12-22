@@ -105,18 +105,18 @@ export function filterPostings(
 }
 
 /**
- * The rows shown that are ticked — what an action takes. Rows start ticked, so only
- * the unticked are kept track of, by URL: a link that arrives later is ticked too.
+ * The rows shown that are ticked — what an action takes. `ticked` is by URL and starts
+ * empty: nothing is acted on that the user did not tick.
  */
-export function tickedPostings(shown: JobUrlEntry[], unticked: ReadonlySet<string>): JobUrlEntry[] {
-  return shown.filter((e) => !unticked.has(e.url));
+export function tickedPostings(shown: JobUrlEntry[], ticked: ReadonlySet<string>): JobUrlEntry[] {
+  return shown.filter((e) => ticked.has(e.url));
 }
 
 export type TickState = 'all' | 'some' | 'none';
 
 /** What the tick box over the list shows; an empty list has nothing ticked. */
-export function tickState(shown: JobUrlEntry[], unticked: ReadonlySet<string>): TickState {
-  const n = tickedPostings(shown, unticked).length;
+export function tickState(shown: JobUrlEntry[], ticked: ReadonlySet<string>): TickState {
+  const n = tickedPostings(shown, ticked).length;
   if (n === 0) return 'none';
   return n === shown.length ? 'all' : 'some';
 }

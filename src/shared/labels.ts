@@ -377,6 +377,7 @@ export const SYNC_BADGE_TEXT: Record<SyncBadgeState, string> = {
   synced: 'Synced',
   running: 'Syncing…',
   failed: 'Sync failed',
+  retrying: 'Sync will retry',
   never: 'Not synced yet',
 };
 

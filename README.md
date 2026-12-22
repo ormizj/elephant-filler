@@ -332,8 +332,10 @@ Everything lives as one `jobs.json` in Drive's hidden `appDataFolder`
 (`drive.appdata` scope only), and every write is a compare-and-swap. Syncing runs
 when you press **Sync now**, once at browser startup, and — with **Sync
 automatically** on — about five seconds after anything that syncs changes here and
-when you open Options. All of those are events that wake the worker; there is no
-timer, which is why there is no `alarms` permission. A sync that finds nothing new
+when you open Options. Nothing runs on a schedule. A sync that fails for a reason
+time can clear (no network, Google busy) is tried again after 1, 2, 5 and then every
+15 minutes until it gets through — the one use of the `alarms` permission; an expired
+sign-in or two different profile emails wait for you instead. A sync that finds nothing new
 on either side does not write to Drive. A chip in the Options top bar and a line in
 the popup say whether this browser is synced, and when it last was.
 

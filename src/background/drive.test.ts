@@ -10,6 +10,7 @@ import { beforeEach, afterEach, describe, expect, it } from 'vitest';
 import { resetChromeMock } from '../../test/setup';
 import { FakeGoogle } from '../../test/fakeGoogle';
 import { connect } from './googleAuth';
+import { isTransient } from './syncErrors';
 import { RemoteConflictError, download, upload } from './drive';
 
 let google: FakeGoogle;
@@ -25,6 +26,22 @@ beforeEach(async () => {
 });
 
 afterEach(() => google.uninstall());
+
+describe('a request that never got an answer', () => {
+  it('says Drive could not be reached, as a failure worth retrying', async () => {
+    google.driveFailure = { offline: true };
+    const e = await download().catch((err: unknown) => err);
+    expect((e as Error).message).toMatch(/could not reach google drive/i);
+    expect(isTransient(e)).toBe(true);
+  });
+
+  it('reads the reason, so a rate limit is retried and a missing API is not', async () => {
+    google.driveFailure = { status: 403, reason: 'userRateLimitExceeded' };
+    expect(isTransient(await download().catch((err: unknown) => err))).toBe(true);
+    google.driveFailure = { status: 403, reason: 'accessNotConfigured' };
+    expect(isTransient(await download().catch((err: unknown) => err))).toBe(false);
+  });
+});
 
 describe('download', () => {
   it('reports an account that has never synced as empty, not as an error', async () => {

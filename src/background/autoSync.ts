@@ -19,7 +19,8 @@
  *
  * A debounce, not a queue: a burst of changes (typing through a profile, a queue
  * closing three tabs) is one sync. Storage events keep the worker alive well past
- * `AUTO_SYNC_DELAY_MS`, so a plain `setTimeout` is enough — no `alarms` permission.
+ * `AUTO_SYNC_DELAY_MS`, so a plain `setTimeout` is enough here. (A *failed* sync waits minutes, and that
+ * wait is an alarm: `scheduleRetry` in `sync.ts`.)
  */
 
 import { STAMP_KEYS } from '../shared/storage';

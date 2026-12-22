@@ -70,8 +70,8 @@ store.
   seconds, so hover it to keep it), `postings` (the Postings view:
   its filters — Status with its count badges, Link has with its site chips, Leave out
   if, Added, Batch, with `&queue=running` the running batch first in it — then the
-  action bar on top of its list), `postings-unticked` ("linkedin" in Link has, one row
-  unticked), `postings-remove` (Remove chosen, the bar's button red),
+  action bar on top of its list), `postings-ticked` ("linkedin" in Link has, one row
+  ticked), `postings-remove` (Remove chosen, the bar's button red),
   `postings-remove-confirm` (the question in the bar), `postings-removed` (the result
   line with its Undo; re-seeded on every load, because it acts on the store),
   `postings-confirm` (Open past ten: the question with its count — the mock adds eight
@@ -80,7 +80,7 @@ store.
   session panel: Start's batch picker), `add-to` (Add to, on the newest batch), and
   `fresh` (an
   empty store — the getting-started checklist).
-- **`&sync=synced|running|failed|expired|mismatch|never`** (on `page=options` or
+- **`&sync=synced|running|failed|retrying|expired|mismatch|never`** (on `page=options` or
   `page=popup`) makes the mock's account connected in that state — the Options
   top bar's sync badge and the popup's footer line; `expired` is a failure that ended
   the connection (add `#sync` for its reason on the Sync tab); `mismatch` (with
@@ -782,9 +782,10 @@ the tabs), `pillQueueText`, `queueStateText(state, batchName)`, `queueCountText`
   (`postingsGoText`; red for Remove). Never a row of buttons. After any action the choice
   goes back to Open, so Remove is not left armed. **An action takes the ticked rows the
   filters show, drawn or not** (`postingsTargets`, the one place filters + ticks become
-  postings). Rows start ticked; `unticked` holds the ones the user unticked, page state
-  that survives filter changes, Clear filters, redraws and actions — a spared row must
-  never come back into a Remove by itself. **Open** (`openAllUrls` in
+  postings). **Rows start unticked**; `ticked` holds the ones the user ticked, page state
+  that survives filter changes, Clear filters and redraws. An action unticks the rows it
+  took (a second press must not open them again) and its Undo ticks them again. A choice
+  at (0) can still be picked, ahead of the ticks; only the button is disabled. **Open** (`openAllUrls` in
   `shared/batches.ts`) takes the `new` ones, never the batch a queue is running (the
   queue opens those), each in a tab of
   its own, without a queue (no slots) — but **closing one finishes its posting**, as a
@@ -816,7 +817,7 @@ the tabs), `pillQueueText`, `queueStateText(state, batchName)`, `queueCountText`
   `[aria-pressed]`). A new count uses it rather than plain text.
 - **The sync badge** — a `.chip` in the Options top bar (every tab; a link to the
   Sync tab) and a line in the popup footer: "Synced · 2 min ago", "Syncing…",
-  "Sync failed", "Not synced yet". `shared/syncBadge.ts` decides
+  "Sync failed", "Sync will retry", "Not synced yet". `shared/syncBadge.ts` decides
   the state (`syncBadgeState`, pure) and `labels.SYNC_BADGE_TEXT` words it; shown
   only with sync on and an account connected **or a failure standing** — Google
   expiring the sign-in drops the tokens, so hiding the badge while not connected hid
@@ -1427,7 +1428,22 @@ account to report, and below the layout simulator it sat a screen and a half pas
 anything anyone was looking for. Triggers are the **Sync now** button,
 `chrome.runtime.onStartup`, and — with `settings.syncAutomatically` (on by
 default) — a local change and opening Options. All are events that wake the
-worker; there is still no timer and no `alarms` permission.
+worker; nothing syncs on a schedule.
+
+**A failure time can clear is retried** (`background/syncErrors.ts`; December 22,
+2026), and it is the only thing `alarms` is for — a worker is stopped after half a
+minute idle, so no `setTimeout` holds a wait of minutes. *Transient* (`isTransient`, a
+`transient` mark on the error): a rejected fetch, 408/429/5xx, a 403 whose reason is a
+rate limit, a token answer that is not JSON, a race lost on every pass. Anything else —
+an ended sign-in, an email mismatch, an API not enabled, an error nobody marked — waits
+for the user. `syncNow` stores `syncStatus.retry` and sets the one-shot `RETRY_ALARM`
+after 1, 2, 5, then every 15 minutes, with no giving up; a retry still ahead keeps its
+time when another run fails first. Success, a failure of the other kind, Disconnect and
+a changed client clear it. It goes through `syncIfReady('retry')`: any failed run is
+finished, a press or the startup sync with `syncAutomatically` off included, and
+**never `combineAnyway`**. The badge says "Sync will retry" in grey, so red always means
+the user is needed. A run that merged here and then failed to upload still writes
+`arrivedAt`: the retry finds nothing new, so nothing else would tell an open Options.
 
 **Auto-sync** (`background/autoSync.ts`): a top-level `chrome.storage.onChanged`
 listener reacts only to `jobUrls` and the four stamp keys (stamps change only when

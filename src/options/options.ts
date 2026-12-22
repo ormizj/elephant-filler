@@ -55,7 +55,7 @@ import {
   postingsConfirmButton, postingsConfirmText, postingsResultText, postingsUndoneText,
   phoneSplitLines,
 } from '../shared/labels';
-import { formatDay, formatDayTime, relativeDay } from '../shared/timeText';
+import { formatDay, formatDayTime, formatTime, relativeDay } from '../shared/timeText';
 import { syncBadge } from '../shared/syncBadge';
 import {
   buildSnapshot, deviceFingerprint, mergeIntoLocal, parseSnapshot, snapshotFilename,
@@ -1778,8 +1778,8 @@ function hideAddResult(): void {
 
 /** The Postings filters, in module state: the list redraws on every storage change. */
 let postingsFilter: PostingsFilter = { ...EMPTY_FILTER };
-/** Rows the user unticked, by URL — kept through filter changes, redraws and actions. */
-const unticked = new Set<string>();
+/** Rows the user ticked, by URL — kept through filter changes and redraws; an action clears those it took. */
+const ticked = new Set<string>();
 /** The latest list drawn, so a tick redraws the bar without a read. */
 let postingsList: JobUrlEntry[] = [];
 /** Where the stale line falls: the batch the latest queue ran (`jobView`). 0: none has. */
@@ -1836,11 +1836,11 @@ function runningBatch(): number | undefined {
  * Open leaves out the batch a queue is running: the queue opens those (`openAllUrls`).
  */
 function postingsTargets(action: PostingsAction, list: JobUrlEntry[]): string[] {
-  const ticked = tickedPostings(visibleEntries(list), unticked);
+  const chosen = tickedPostings(visibleEntries(list), ticked);
   switch (action) {
-    case 'open': return openAllUrls(ticked, postingsFilter.batch, runningBatch());
-    case 'done': return ticked.filter((e) => e.status === 'new').map((e) => e.url);
-    case 'remove': return ticked.map((e) => e.url);
+    case 'open': return openAllUrls(chosen, postingsFilter.batch, runningBatch());
+    case 'done': return chosen.filter((e) => e.status === 'new').map((e) => e.url);
+    case 'remove': return chosen.map((e) => e.url);
   }
 }
 
@@ -1856,17 +1856,18 @@ let postingsClock: { arm(): void; stop(): void } | undefined;
 
 /**
  * The action bar: the tick box over the list with its count in words, each action
- * with what it would take, and the one button — or, while it asks, the question. An
+ * with what it would take, and the one button — or, while it asks, the question. A
+ * choice at none can still be picked, ahead of the ticks; only the button waits. An
  * open question follows the count, and goes at none.
  */
 function renderPostingsBar(list: JobUrlEntry[] = postingsList): void {
   const shown = visibleEntries(list);
-  const state = tickState(shown, unticked);
+  const state = tickState(shown, ticked);
   const tick = $<HTMLInputElement>('postings-tick');
   tick.checked = state === 'all';
   tick.indeterminate = state === 'some';
   tick.disabled = shown.length === 0;
-  const words = postingsSummary(shown.length, tickedPostings(shown, unticked).length);
+  const words = postingsSummary(shown.length, tickedPostings(shown, ticked).length);
   // Written only when it changes: it is a live region.
   if ($('url-summary').textContent !== words) $('url-summary').textContent = words;
 
@@ -1875,7 +1876,6 @@ function renderPostingsBar(list: JobUrlEntry[] = postingsList): void {
   ) as Record<PostingsAction, number>;
   const select = $<HTMLSelectElement>('postings-action');
   fillSelectOnce(select, POSTINGS_ACTIONS.map((a): [string, string] => [a, postingsActionText(a, counts[a])]));
-  for (const option of select.options) option.disabled = counts[option.value as PostingsAction] === 0;
   select.value = postingsAction;
 
   const n = counts[postingsAction];
@@ -1927,7 +1927,8 @@ function cancelPostings(): void {
  * Do it, and say so in the bar with an Undo. Read again on the press: the list may
  * have moved since the draw. Opening hands the tabs to the background, with no queue
  * and no slots; closing one finishes its posting. Removing is a
- * tombstone per posting, in one write; the unticked rows stay unticked.
+ * tombstone per posting, in one write. The rows it took are unticked, so a second press
+ * cannot take them again.
  */
 async function runPostings(): Promise<void> {
   const action = postingsAction;
@@ -1952,6 +1953,7 @@ async function runPostings(): Promise<void> {
     });
   }
   postingsAction = 'open';
+  for (const url of urls) ticked.delete(url);
   if (urls.length === 0) {
     setStatus($('queue-status'), 'Nothing left to take among these postings', 'err');
   } else {
@@ -1967,12 +1969,13 @@ async function runPostings(): Promise<void> {
 /**
  * The Undo. Opening: the tabs it opened close without finishing anything, and a
  * posting one of them finished is New again. Marking: each is New again. Removing:
- * each is back as it was. All in their place and their batch.
+ * each is back as it was. All in their place and their batch, and ticked again.
  */
 async function undoPostings(): Promise<void> {
   const last = lastPostings;
   hidePostingsResult();
   if (!last) return;
+  for (const url of last.urls) ticked.add(url);
   let said = postingsUndoneText(last.action, last.urls.length);
   if (last.action === 'open') {
     const resp = await sendBg<{ closed?: number }>(MSG.UNDO_OPEN, { urls: last.urls, since: last.since });
@@ -2172,17 +2175,15 @@ function focusedRowControl(ul: HTMLElement): { url: string; index: number } | un
 }
 
 /** A row's tick: what an action takes. A change redraws the bar alone. */
-function rowTick(entry: JobUrlEntry, li: HTMLElement): HTMLElement {
+function rowTick(entry: JobUrlEntry): HTMLElement {
   const tick = document.createElement('input');
   tick.type = 'checkbox';
   tick.className = 'row-tick';
-  tick.checked = !unticked.has(entry.url);
+  tick.checked = ticked.has(entry.url);
   tick.setAttribute('aria-label', `Include ${shortUrl(entry.url)}`);
-  li.classList.toggle('unticked', !tick.checked);
   tick.addEventListener('change', () => {
-    if (tick.checked) unticked.delete(entry.url);
-    else unticked.add(entry.url);
-    li.classList.toggle('unticked', !tick.checked);
+    if (tick.checked) ticked.add(entry.url);
+    else ticked.delete(entry.url);
     renderPostingsBar();
   });
   // A whole tap's worth of target round a 20px box.
@@ -2195,10 +2196,10 @@ function rowTick(entry: JobUrlEntry, li: HTMLElement): HTMLElement {
 /** The tick box over the list: every row the filters show, and no other. */
 function tickAllShown(): void {
   const shown = visibleEntries(postingsList);
-  const all = tickState(shown, unticked) === 'all';
+  const all = tickState(shown, ticked) === 'all';
   for (const e of shown) {
-    if (all) unticked.add(e.url);
-    else unticked.delete(e.url);
+    if (all) ticked.delete(e.url);
+    else ticked.add(e.url);
   }
   void renderQueue();
 }
@@ -2229,7 +2230,7 @@ function urlRow(entry: JobUrlEntry): HTMLElement {
   actions.className = 'row-actions';
   actions.append(inlineActions(entry), rowMenu(entry));
 
-  li.append(rowTick(entry, li), meta, actions);
+  li.append(rowTick(entry), meta, actions);
   return li;
 }
 
@@ -2902,12 +2903,18 @@ async function initSync(): Promise<void> {
     // the status line is for what a press here just did.
     const mismatch = s?.emailMismatch;
     $('sync-problem').hidden = !mismatch && !s?.lastError;
+    // Red is for what waits on the user, as on the badge.
+    $('sync-problem').classList.toggle('waiting', !mismatch && !!s?.retryAt);
     $('sync-combine').hidden = !mismatch;
     $('sync-problem-text').textContent = mismatch
       ? `Nothing was combined: this Google account holds the details of ${mismatch.remote}, `
         + `and this browser’s are ${mismatch.local}. If both are you, combine anyway — `
         + 'where the two differ, the newer change is kept. If not, switch account.'
-      : s?.lastError ? `Last sync failed: ${s.lastError}` : '';
+      : s?.lastError
+        ? `Last sync failed: ${s.retryAt
+          ? `${s.lastError.replace(/\.$/, '')} — it tries again by itself at ${formatTime(Math.max(s.retryAt, Date.now()))}.`
+          : s.lastError}`
+        : '';
   }
 
   /* --- The OAuth client, entered here rather than built in --- */
@@ -3003,6 +3010,10 @@ async function initSync(): Promise<void> {
     if (s.lastError) {
       // Drawn from what is stored: a refused press is not, so it is said here.
       await renderSync();
+      // The other browser's changes can be in even though ours did not get out.
+      if ((await deviceFingerprint()) !== before) {
+        return reflectArrival(true, status, 'Changes from your other browser arrived, but this one’s were not sent');
+      }
       return $('sync-problem').hidden ? setStatus(status, s.lastError, 'err') : setStatus(status, '');
     }
     await renderSync(s);
@@ -3084,10 +3095,10 @@ async function initSyncBadge(): Promise<void> {
       : null;
     badge.hidden = !shown;
     if (!shown) return;
-    badge.className = `chip sync-badge ${shown.tone === 'idle' ? '' : shown.tone}`.trim();
+    badge.className = `chip cf-sync sync-badge ${shown.tone === 'idle' ? '' : shown.tone}`.trim();
     dot.className = `cf-dot ${shown.tone}`;
     text.textContent = shown.text;
-    const why = shown.state === 'failed' && state?.lastError ? `: ${state.lastError}` : '';
+    const why = (shown.state === 'failed' || shown.state === 'retrying') && state?.lastError ? `: ${state.lastError}` : '';
     badge.setAttribute('aria-label', `${shown.text}${why} — open the Sync tab`);
   };
   const refresh = () => { pending ??= render().finally(() => { pending = undefined; }); };

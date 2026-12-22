@@ -172,17 +172,17 @@ describe('filterPostings — a batch is every add into it', () => {
 describe('ticks — an action takes the rows shown that are ticked', () => {
   const [a, b, c] = build();
 
-  it('starts with every row ticked, and leaves out what was unticked', () => {
-    expect(tickedPostings([a, b, c], new Set())).toEqual([a, b, c]);
-    expect(tickedPostings([a, b, c], new Set([b.url]))).toEqual([a, c]);
+  it('starts with nothing ticked, and takes only what was ticked', () => {
+    expect(tickedPostings([a, b, c], new Set())).toEqual([]);
+    expect(tickedPostings([a, b, c], new Set([b.url]))).toEqual([b]);
   });
 
   it('is all, some or none of the rows shown', () => {
-    expect(tickState([a, b], new Set())).toBe('all');
+    expect(tickState([a, b], new Set())).toBe('none');
     expect(tickState([a, b], new Set([a.url]))).toBe('some');
-    expect(tickState([a, b], new Set([a.url, b.url]))).toBe('none');
-    // An unticked row a filter hides says nothing about the ones shown.
-    expect(tickState([a, b], new Set([c.url]))).toBe('all');
+    expect(tickState([a, b], new Set([a.url, b.url]))).toBe('all');
+    // A ticked row a filter hides says nothing about the ones shown.
+    expect(tickState([a, b], new Set([c.url]))).toBe('none');
     expect(tickState([], new Set())).toBe('none');
   });
 });

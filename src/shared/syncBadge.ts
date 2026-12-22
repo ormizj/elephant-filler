@@ -12,7 +12,7 @@
 import { SYNC_BADGE_TEXT } from './labels';
 import { timeAgo } from './timeText';
 
-export type SyncBadgeState = 'synced' | 'running' | 'failed' | 'never';
+export type SyncBadgeState = 'synced' | 'running' | 'failed' | 'retrying' | 'never';
 
 export type SyncBadgeTone = 'info' | 'err' | 'idle';
 
@@ -21,6 +21,8 @@ export const SYNC_BADGE_TONE: Record<SyncBadgeState, SyncBadgeTone> = {
   synced: 'info',
   running: 'idle',
   failed: 'err',
+  // Not red: red is the failure that waits for the user, and this one does not.
+  retrying: 'idle',
   never: 'idle',
 };
 
@@ -30,6 +32,8 @@ export interface SyncBadgeInput {
   connected: boolean;
   running?: boolean;
   lastError?: string;
+  /** The failure is tried again by itself then. */
+  retryAt?: number;
   lastSyncAt?: number;
 }
 
@@ -41,7 +45,7 @@ export interface SyncBadgeInput {
 export function syncBadgeState(s: SyncBadgeInput): SyncBadgeState | null {
   if (!s.enabled || (!s.connected && !s.lastError)) return null;
   if (s.running) return 'running';
-  if (s.lastError) return 'failed';
+  if (s.lastError) return s.connected && s.retryAt ? 'retrying' : 'failed';
   return s.lastSyncAt ? 'synced' : 'never';
 }
 

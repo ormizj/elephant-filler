@@ -20,11 +20,15 @@ export function formatDay(ts: number | undefined, now: number = Date.now(), loca
   });
 }
 
+/** "14:32", as the browser's language writes it. */
+export function formatTime(ts: number, locale?: string): string {
+  return new Date(ts).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+}
+
 /** "Nov 16, 14:32" — the day as `formatDay`, then the time of day. */
 export function formatDayTime(ts: number | undefined, now: number = Date.now(), locale?: string): string {
   if (!ts) return '';
-  const time = new Date(ts).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-  return `${formatDay(ts, now, locale)}, ${time}`;
+  return `${formatDay(ts, now, locale)}, ${formatTime(ts, locale)}`;
 }
 
 /**

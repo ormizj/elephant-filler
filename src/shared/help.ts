@@ -170,9 +170,11 @@ export const SETTINGS_HELP: Record<keyof Settings, HelpEntry> = {
     body: 'A few seconds after anything that syncs changes on this browser — a profile '
       + 'value, a setting, a lesson, your CV, a posting finished — it syncs by itself, and '
       + 'it syncs again when you open Options, so the other browser’s changes come in. '
-      + 'Sync now still works whenever you want it. It never combines two different '
+      + 'Sync now still works whenever you want it. A sync that failed for want of a '
+      + 'connection is tried again by itself until it gets through. It never combines two different '
       + 'profile emails by itself — that waits for you to press Combine anyway.',
-    when: 'Turn it off to sync only when you press Sync now (and once at browser start).',
+    when: 'Turn it off to sync only when you press Sync now (and once at browser start). '
+      + 'One of those that fails for want of a connection is still tried again.',
   },
 };
 
@@ -431,8 +433,9 @@ export const CONCEPT_HELP: Record<ConceptKey, HelpEntry> = {
       + 'follows the next one you give (“Updated · Notice period”). Empty a box it filled, and '
       + 'it stops filling that question (Questions → Won’t fill). To say what a box is yourself, click into it and press '
       + 'the chip beside it.',
-    when: 'Long text and tick boxes are never kept — a paragraph written for one employer is '
-      + 'wrong for the next, and one “Yes” would tick every consent box. Nor is anything typed '
+    when: 'Paragraphs and tick boxes are remembered too, each for its own question only: one '
+      + '“Yes” never ticks another box. Your edits to a cover letter or additional information it '
+      + 'filled are not kept, and neither is anything typed '
       + 'on a page where it recognised nothing. Undo takes back what it just learned; a '
       + 'question it had never seen is then left to you. Every answer is under Profile, and every '
       + 'question it fills or leaves alone is on the Questions tab, where any of it can be '
@@ -532,11 +535,12 @@ export const CONCEPT_HELP: Record<ConceptKey, HelpEntry> = {
   },
   postings: {
     title: 'Postings',
-    short: 'Narrow the list, untick any posting to leave out, then open, finish or remove the rest.',
+    short: 'Narrow the list, tick the postings you want, then open, finish or remove them.',
     body: 'Set the filters you need; a posting is listed only if it passes all of them. The bar '
       + 'on top of the list acts on every ticked posting the filters show, including those '
-      + 'under Show more. Rows start ticked, and one you untick stays unticked while the page '
-      + 'is open. Pick what to do in the bar, then press the button beside it. Open in tabs '
+      + 'under Show more. Nothing is ticked to begin with: tick rows one by one, or tick the '
+      + 'box in the bar for every posting the filters show. A tick stays through a filter '
+      + 'change, and goes once an action has taken its posting. Pick what to do in the bar, then press the button beside it. Open in tabs '
       + 'opens the waiting ones, each in a tab of its own — never the batch a running queue is '
       + 'working through, which opens its own — and closing one of those tabs marks its posting '
       + 'Done, as closing a queue tab does. Mark done marks the waiting ones Done. Remove takes '
@@ -621,7 +625,7 @@ export type PostingsFilterKey = 'status' | 'match' | 'keep' | 'added' | 'batch';
 
 /**
  * How each Postings filter narrows the list, in the words its `?` opens on, matching
- * `shared/postingsFilter.ts`. What the list shows, less the unticked rows, is what the
+ * `shared/postingsFilter.ts`. The ticked rows of what the list shows are what the
  * action bar takes.
  */
 export const POSTINGS_HELP: Record<PostingsFilterKey, HelpEntry> = {
@@ -644,8 +648,8 @@ export const POSTINGS_HELP: Record<PostingsFilterKey, HelpEntry> = {
     body: 'Hides a posting when the part of its link after the site name contains any of these '
       + 'words. With senior, remotework.co.il/jobs/senior-dev '
       + 'is left out, but remotework.co.il/jobs/123 is not.',
-    when: 'Acting on a site\'s postings but not all of them. For a single posting, untick its row '
-      + 'instead.',
+    when: 'Acting on a site\'s postings but not all of them. To leave out a single posting, '
+      + 'untick its row instead.',
     example: 'senior, intern',
   },
   added: {

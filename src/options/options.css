@@ -332,10 +332,6 @@ body[data-scroll~='down'] .scrollfade {
 .sync-badge[hidden] {
   display: none;
 }
-.sync-badge .cf-dot {
-  width: 12px;
-  height: 12px;
-}
 .sync-badge-text {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -688,6 +684,12 @@ p.status.err:not(:empty) {
   color: var(--err);
   overflow-wrap: anywhere;
 }
+/* It mends itself: nothing here for the user to do. */
+.sync-problem.waiting {
+  border-left-color: var(--muted-2);
+  background: var(--bg);
+}
+.sync-problem.waiting > p { color: var(--muted); }
 
 
 /* ---------------- Settings toggle rows ---------------- */
@@ -1063,10 +1065,6 @@ body[data-bar-stuck] .action-bar {
 }
 .acted-list > .urls li + li {
   border-top: 1px solid var(--border);
-}
-/* An unticked row stays, faded, so the user can see what an action will leave. */
-.urls li.unticked .meta {
-  opacity: 0.55;
 }
 input.row-tick {
   flex: 0 0 auto;

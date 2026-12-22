@@ -24,6 +24,12 @@ describe('syncBadgeState — what the badge says about this browser\'s sync', ()
     expect(syncBadgeState({ ...on, lastError: 'offline', lastSyncAt: NOW })).toBe('failed');
   });
 
+  it('tells a failure it will retry from one that needs the user', () => {
+    expect(syncBadgeState({ ...on, lastError: 'offline', retryAt: NOW })).toBe('retrying');
+    expect(syncBadgeState({ ...on, running: true, lastError: 'offline', retryAt: NOW })).toBe('running');
+    expect(syncBadgeState({ ...on, connected: false, lastError: 'expired', retryAt: NOW })).toBe('failed');
+  });
+
   it('is synced with a last sync, and "not synced yet" without one', () => {
     expect(syncBadgeState({ ...on, lastSyncAt: NOW })).toBe('synced');
     expect(syncBadgeState(on)).toBe('never');
@@ -45,7 +51,7 @@ describe('syncBadge — the words and the tone', () => {
   });
 
   it('is blue when synced and red when it failed', () => {
-    expect(SYNC_BADGE_TONE).toEqual({ synced: 'info', failed: 'err', running: 'idle', never: 'idle' });
+    expect(SYNC_BADGE_TONE).toEqual({ synced: 'info', failed: 'err', retrying: 'idle', running: 'idle', never: 'idle' });
   });
 
   it('is null when there is nothing to show', () => {

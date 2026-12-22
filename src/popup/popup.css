@@ -200,10 +200,6 @@ button.reset-link {
 .sync-line[hidden] {
   display: none;
 }
-.sync-line .cf-dot {
-  width: 12px;
-  height: 12px;
-}
 .sync-line:hover {
   color: var(--fg);
 }

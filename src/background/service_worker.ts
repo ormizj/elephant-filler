@@ -13,7 +13,7 @@ import {
   adoptChildTab, onTabClosed, onTabGrouped, openUrls, queueTab, sessionState, skipUrl, startSession, stopSession, undoOpen,
 } from './session';
 import {
-  connectAccount, disconnectAccount, setSyncClient, syncIfReady, syncNow, syncOnStartup, syncState,
+  RETRY_ALARM, connectAccount, disconnectAccount, setSyncClient, syncIfReady, syncNow, syncOnStartup, syncState,
 } from './sync';
 import { handleStorageChange } from './autoSync';
 import { openOptions } from './openOptions';
@@ -33,10 +33,15 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 // Pull once per browser start, so a profile that was left behind is current
 // before the first posting is opened. Beyond this, sync runs on a press, and —
 // with "Sync automatically" on — after a change here (`autoSync.ts`) and when
-// Options opens. All of those are events that wake the worker; there is no
-// timer, which is why there is no `alarms` permission.
+// Options opens. Nothing runs on a schedule: the one alarm, below, tries a sync
+// again that failed for want of a network.
 chrome.runtime.onStartup.addListener(() => {
   void syncOnStartup().catch((e) => console.warn(LOG, 'startup sync failed', e));
+});
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name !== RETRY_ALARM) return;
+  void syncIfReady('retry').catch((e) => console.warn(LOG, 'sync retry failed', e));
 });
 
 // Registered at the top level, so a change wakes a sleeping worker.

@@ -909,58 +909,165 @@ p.status.err:not(:empty) {
   }
 }
 
-/* ---------------- Clean up ---------------- */
+/* ---------------- Postings ---------------- */
 
 /* The filters are fields like any other — the name over its control — and a
    control with chips under it (the sites, the day presets) is a stack of its own
    at the field's label gap. */
-.cleanup-v {
+.filter-stack {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
 }
-.cleanup-range {
+.date-range {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
 }
-.cleanup-range input {
+.date-range input {
   flex: 1 1 0;
   min-width: 0;
 }
-.cleanup-range-to {
+.date-range-to {
   flex: 0 0 auto;
   font-size: var(--text-md);
   color: var(--muted);
 }
-.cleanup-note {
+.filter-note {
   margin: 0;
   font-size: var(--text-sm);
   color: var(--muted);
 }
 
-/* What the list holds, as its caption: the count Remove would take. A caption
-   sits on what it captions. */
-.list-caption {
+.filter-reset {
+  align-self: flex-start;
+}
+
+/* How tall the sticky tab strip is: written by options.ts as it changes, for what
+   sticks under it. */
+:root {
+  --topbar-h: 0;
+}
+
+/* The action bar and the rows it acts on, as one object: the bar tinted with an
+   accent edge, the rows one paper sheet joined under it — the filters above are
+   loose fields, so nothing here passes for one more of them. No `overflow: hidden`:
+   the bar sticks, and a row's menu hangs out. */
+.action-bar {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-item) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--accent-weak);
+}
+/* Stuck under the tabs it is the edge the rows go under: square, and without the
+   scroll fade, which would wash over it. */
+body[data-bar-stuck] .topbar::after {
+  opacity: 0;
+}
+body[data-bar-stuck] .action-bar {
+  border-radius: 0;
+}
+.action-bar-tick {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--tap);
   font-size: var(--text-md);
   font-weight: 600;
   color: var(--fg);
+  cursor: pointer;
 }
-:is([role='tabpanel'] > section, .stack) > .list-caption + .urls {
-  margin-top: calc(var(--gap-item) - var(--gap-field));
+.action-bar-act {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-item);
+}
+.action-bar-act > select {
+  width: auto;
+}
+.action-bar-act > button {
+  gap: 0;
+  white-space: pre;
+}
+.action-bar .btn-danger {
+  background-color: var(--bg);
+}
+.action-bar .btn-danger:hover {
+  background-color: var(--err-weak);
+}
+/* The question a press asks: a line of its own, the answers under it. */
+.action-bar-confirm {
+  display: flex;
+  flex: 1 0 100%;
+  flex-direction: column;
+  gap: var(--gap-item);
+}
+.action-bar-confirm > p {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.action-bar-confirm.removes > p {
+  color: var(--err);
+}
+.action-bar-line {
+  flex: 1 0 100%;
+}
+.action-bar > :is([hidden], .status:empty) {
+  display: none;
+}
+@media (max-width: 640px) {
+  .action-bar-act {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .action-bar .wide-only {
+    display: none;
+  }
+  /* The button keeps its words; the choice gives way. */
+  .action-bar-act > select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .action-bar-act > button {
+    flex: 0 0 auto;
+  }
+  .action-bar-confirm button {
+    flex: 1 0 auto;
+  }
 }
 
-/* A preview row: the tick, then the posting as the Postings list draws it. An
-   unticked row stays, faded, so the user can see what Remove will leave. */
-.cleanup-list li {
-  cursor: default;
+.acted-list > .urls {
+  gap: 0;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  background: var(--bg);
 }
-.cleanup-list li.kept .meta {
+.acted-list > .urls li {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+.acted-list > .urls li + li {
+  border-top: 1px solid var(--border);
+}
+/* An unticked row stays, faded, so the user can see what an action will leave. */
+.urls li.unticked .meta {
   opacity: 0.55;
 }
-.cleanup-list input.cleanup-tick {
+input.row-tick {
   flex: 0 0 auto;
   width: 20px;
   height: 20px;
@@ -971,7 +1078,7 @@ p.status.err:not(:empty) {
   cursor: pointer;
 }
 /* The tick's target is a full tap, overlapping the row's own padding. */
-.cleanup-tickbox {
+.row-tickbox {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -1258,16 +1365,6 @@ p.status.err:not(:empty) {
   font-weight: 600;
   color: var(--err);
 }
-/* A confirm for an action that removes nothing (Open all new, Mark all done):
-   the same bar, in the accent rather than the warning red. */
-.confirm.calm {
-  border-color: var(--accent);
-  background: var(--accent-weak);
-}
-.confirm.calm > p {
-  color: var(--fg);
-}
-
 /* A one-tap Remove needs a way back; a toast is cheaper than a confirm dialog
    for something this reversible. */
 .toast {

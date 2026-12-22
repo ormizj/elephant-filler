@@ -257,7 +257,7 @@ describe('skipUrl', () => {
   });
 
   /**
-   * Removed in Options → Queue (Clean up) while its tab was still open: Skip on
+   * Removed in Options → Queue (Postings) while its tab was still open: Skip on
    * that tab closes it and moves on, but does not bring the posting back as done.
    */
   it('leaves a posting removed meanwhile removed, and still closes its tab', async () => {

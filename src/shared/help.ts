@@ -401,7 +401,7 @@ export const DEVICE_ONLY_TEXT: ScopeLine[] = [
 export type ConceptKey =
   | 'howItWorks' | 'neverSubmits' | 'learning' | 'fieldMenu' | 'customFields' | 'dots'
   | 'coverLetter' | 'leftAlone' | 'sessions' | 'batches' | 'queuePill' | 'done' | 'postings'
-  | 'cleanup' | 'alreadyDone' | 'syncClient' | 'phoneParts' | 'latinNames';
+  | 'alreadyDone' | 'syncClient' | 'phoneParts' | 'latinNames';
 
 /**
  * One numbered step of a guide the user follows with another site open beside it.
@@ -658,7 +658,7 @@ export const CONCEPT_HELP: Record<ConceptKey, HelpEntry> = {
       + 'it join that batch until you leave the page. To add to an earlier batch, pick it in '
       + 'Add to: it holds the same way. A batch whose postings are all done is finished, and takes no more. Start offers the batch your last queue ran while anything in it is waiting, '
       + 'else the newest batch with postings waiting — and you can pick any other. The Batch '
-      + 'filter under Postings and under Clean up names every batch and where it stands: '
+      + 'filter under Postings names every batch and where it stands: '
       + 'running, in progress, not started, finished or stale. Pick one to see its postings.',
     when: 'Stale postings are the done ones in batches older than the one your latest queue ran.',
   },
@@ -686,24 +686,19 @@ export const CONCEPT_HELP: Record<ConceptKey, HelpEntry> = {
   },
   postings: {
     title: 'Postings',
-    short: 'Narrow the list by status, site, words in the link, dates or batch, then open the new ones, mark them done, or set each posting\'s status.',
-    body: 'Set the filters you need; a posting is listed only if it passes all of them. Open all '
-      + 'new opens the waiting postings the list shows, each in a tab of its own — never the '
-      + 'batch a running queue is working through, which opens its own — and closing one of '
-      + 'those tabs marks its posting Done, as closing a queue tab does. Mark all done marks '
-      + 'every waiting posting the list shows Done at once. Either asks first when it would '
-      + 'take more than ten, and has an Undo beside it for a few seconds: the Undo of an open '
-      + 'closes the tabs it opened and sets back to New any you had already closed. Set a '
-      + 'posting New or Done from its row. To remove many at once, use Clean up.',
-    when: 'Finding a posting again, or opening one site\'s postings without a queue.',
-  },
-  cleanup: {
-    title: 'Clean up the queue',
-    short: 'Pick postings by status, site, words in the link, dates or batch, check the list, then remove them.',
-    body: 'Set the filters you need; a posting is listed only if it passes all of them. The list '
-      + 'is exactly what Remove takes — untick a row to keep it. Remove asks first, and can be '
-      + 'undone.',
-    when: 'A site you have stopped applying through, an old paste, or a pile of finished postings.',
+    short: 'Narrow the list, untick any posting to leave out, then open, finish or remove the rest.',
+    body: 'Set the filters you need; a posting is listed only if it passes all of them. The bar '
+      + 'on top of the list acts on every ticked posting the filters show, including those '
+      + 'under Show more. Rows start ticked, and one you untick stays unticked while the page '
+      + 'is open. Pick what to do in the bar, then press the button beside it. Open in tabs '
+      + 'opens the waiting ones, each in a tab of its own — never the batch a running queue is '
+      + 'working through, which opens its own — and closing one of those tabs marks its posting '
+      + 'Done, as closing a queue tab does. Mark done marks the waiting ones Done. Remove takes '
+      + 'all of them out of the queue. Remove always asks first, the other two when they would '
+      + 'take more than ten, and each has an Undo in the bar for a few seconds: the Undo of an '
+      + 'open closes the tabs it opened and sets back to New any you had already closed.',
+    when: 'Opening one site\'s postings without a queue, or clearing out an old batch or a site '
+      + 'you have stopped applying through.',
   },
   alreadyDone: {
     title: 'This posting is already done',
@@ -775,58 +770,13 @@ export const CONCEPT_HELP: Record<ConceptKey, HelpEntry> = {
   },
 };
 
-/** The filters of Options → Queue → Clean up, each explained behind its own `?`. */
-export type CleanupFilterKey = 'status' | 'match' | 'keep' | 'added' | 'batch';
+/** The filters of Options → Queue → Postings, each explained behind its own `?`. */
+export type PostingsFilterKey = 'status' | 'match' | 'keep' | 'added' | 'batch';
 
 /**
- * How each Clean up filter decides, in the words its `?` opens on. Typed by the
- * filter, so a new one fails typecheck until it is explained. Exact about the
- * matching (`shared/cleanup.ts`): these say what a press of Remove will take.
- */
-export const CLEANUP_HELP: Record<CleanupFilterKey, HelpEntry> = {
-  status: {
-    title: 'Status',
-    body: 'New postings are still waiting. Stale ones are done, in a batch older than the one '
-      + 'your latest queue ran; Done ones are the rest of the finished. The number on each chip '
-      + 'is how many postings that choice would take.',
-  },
-  match: {
-    title: 'Link has',
-    body: 'Takes every posting whose link contains any of these words, separated by commas. '
-      + 'Capitals and accents do not matter, and a word also matches inside a longer one: dev '
-      + 'takes developer too. Leave it empty to take every posting.',
-    example: 'linkedin, indeed',
-  },
-  keep: {
-    title: 'Keep if',
-    body: 'Keeps a posting when the part of its link after the site name contains any of these '
-      + 'words. With remote, remotework.co.il/jobs/remote-dev is kept, but '
-      + 'remotework.co.il/jobs/123 is not.',
-    when: 'You are clearing out a site but want a few of its postings. For a single posting, '
-      + 'untick its row instead.',
-    example: 'remote, senior',
-  },
-  added: {
-    title: 'Added',
-    body: 'Takes postings added between these two days, both included. Leave a box empty for no '
-      + 'limit on that side, or tap a chip such as Last 7 days.',
-  },
-  batch: {
-    title: 'Batch',
-    body: 'Takes only the postings in one batch — the links added on one day, or into a '
-      + 'batch you picked in Add to. Each is listed by the day it began, with '
-      + 'how many of its links are left.',
-    when: 'Clearing out a round you are finished with, without touching the others.',
-  },
-};
-
-/** The filters of Options → Queue → Postings: Clean up's, every one, in its order. */
-export type PostingsFilterKey = CleanupFilterKey;
-
-/**
- * How each Postings filter narrows the list — the same matching as Clean up's
- * (`cleanupMatches`), worded for a list that shows rather than one that removes.
- * What the list shows is also what Open all new opens and Mark all done marks (its waiting ones).
+ * How each Postings filter narrows the list, in the words its `?` opens on, matching
+ * `shared/postingsFilter.ts`. What the list shows, less the unticked rows, is what the
+ * action bar takes.
  */
 export const POSTINGS_HELP: Record<PostingsFilterKey, HelpEntry> = {
   status: {
@@ -846,9 +796,10 @@ export const POSTINGS_HELP: Record<PostingsFilterKey, HelpEntry> = {
   keep: {
     title: 'Leave out if',
     body: 'Hides a posting when the part of its link after the site name contains any of these '
-      + 'words — Clean up\'s Keep if, on this list. With senior, remotework.co.il/jobs/senior-dev '
+      + 'words. With senior, remotework.co.il/jobs/senior-dev '
       + 'is left out, but remotework.co.il/jobs/123 is not.',
-    when: 'Opening a site\'s postings but not all of them: Open all new opens only what shows.',
+    when: 'Acting on a site\'s postings but not all of them. For a single posting, untick its row '
+      + 'instead.',
     example: 'senior, intern',
   },
   added: {

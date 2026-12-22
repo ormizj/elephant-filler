@@ -83,17 +83,19 @@ async function bootPage(name: 'popup' | 'options'): Promise<void> {
     // The Postings view: All · New · Done · Stale chips, the Stale tile, Remove
     // stale, the batch cards above the chips (all five states with &queue=running).
     postings: 'queue&at=postings-section',
-    // Open all new past ten: the confirm with its count; and one press done, the
+    // Open past ten: the confirm with its count; and one press done, the
     // "Opened n postings" line with its Undo (hover it to keep it).
     'postings-confirm': 'queue&at=postings-section',
     'postings-result': 'queue&at=postings-section',
     // The Queue view: Start's batch picker in the session panel, and Add to.
     batches: 'queue&at=urls-section',
     'add-to': 'queue&at=import-section',
-    // Clean up: "linkedin" typed into Link has, one row unticked; and right after
-    // its Remove, the line with the Undo.
-    cleanup: 'queue&at=cleanup-section',
-    'cleanup-removed': 'queue&at=cleanup-section',
+    // One row unticked under "linkedin"; Remove chosen (the red button); the question
+    // it asks; and right after it, the line with the Undo.
+    'postings-unticked': 'queue&at=postings-section',
+    'postings-remove': 'queue&at=postings-section',
+    'postings-remove-confirm': 'queue&at=postings-section',
+    'postings-removed': 'queue&at=postings-section',
     // The Sync tab, at its "What syncs" lists.
     sync: 'sync&at=sync-scope-heading',
   };
@@ -122,49 +124,35 @@ async function bootPage(name: 'popup' | 'options'): Promise<void> {
     }).observe(document.body, { attributes: true, attributeFilter: ['data-ready'] });
   }
 
-  // Clean up as a user leaves it: a site typed into "Link has" and one match
-  // unticked — and, for `cleanup-removed`, Remove pressed (its line goes after
-  // ADD_RESULT_MS; hover it to keep it for a screenshot).
-  if (state === 'cleanup' || state === 'cleanup-removed') {
-    const clean = () => {
-      const match = document.getElementById('cleanup-match') as HTMLInputElement | null;
-      if (!match) return;
-      match.value = 'linkedin';
-      match.dispatchEvent(new Event('input', { bubbles: true }));
-      const tick = document.querySelector<HTMLInputElement>('#cleanup-list .cleanup-tick');
-      if (tick) {
-        tick.checked = false;
-        tick.dispatchEvent(new Event('change', { bubbles: true }));
+  // The Postings action bar as a user leaves it. Each step waits a moment: a filter
+  // change and a press both read storage before they draw. A result line goes after
+  // ADD_RESULT_MS — hover it to keep it for a screenshot.
+  if (state.startsWith('postings-')) {
+    const pause = () => new Promise((r) => setTimeout(r, 150));
+    const act = async () => {
+      if (state !== 'postings-confirm' && state !== 'postings-result') {
+        const match = document.getElementById('url-match') as HTMLInputElement;
+        match.value = 'linkedin';
+        match.dispatchEvent(new Event('input', { bubbles: true }));
+        await pause();
+        document.querySelector<HTMLInputElement>('#urls-list .row-tick')?.click();
+        if (state === 'postings-unticked') return;
+        const action = document.getElementById('postings-action') as HTMLSelectElement;
+        action.value = 'remove';
+        action.dispatchEvent(new Event('change', { bubbles: true }));
+        if (state === 'postings-remove') return;
       }
-      if (state === 'cleanup-removed') {
-        document.getElementById('cleanup-remove')?.click();
-        document.getElementById('cleanup-really')?.click();
+      document.getElementById('postings-go')?.click();
+      await pause();
+      if (state === 'postings-result' || state === 'postings-removed') {
+        document.getElementById('postings-really')?.click();
       }
     };
-    if (document.body.dataset.ready) clean();
+    if (document.body.dataset.ready) void act();
     else new MutationObserver((_, obs) => {
       if (!document.body.dataset.ready) return;
       obs.disconnect();
-      clean();
-    }).observe(document.body, { attributes: true, attributeFilter: ['data-ready'] });
-  }
-
-  // Postings → Open all new pressed: past ten it asks (`postings-confirm`); the
-  // answer given, the result line with its Undo (`postings-result`).
-  if (state === 'postings-confirm' || state === 'postings-result') {
-    const press = () => {
-      document.getElementById('open-new')?.click();
-      if (state !== 'postings-result') return;
-      // The press reads storage before it asks; answer once the confirm is up.
-      setTimeout(() => {
-        if (!document.getElementById('postings-confirm')?.hidden) document.getElementById('postings-really')?.click();
-      }, 100);
-    };
-    if (document.body.dataset.ready) press();
-    else new MutationObserver((_, obs) => {
-      if (!document.body.dataset.ready) return;
-      obs.disconnect();
-      press();
+      void act();
     }).observe(document.body, { attributes: true, attributeFilter: ['data-ready'] });
   }
 

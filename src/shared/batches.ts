@@ -104,18 +104,22 @@ function waitingBatches(list: JobUrlEntry[], seen: readonly string[] = []): numb
   return [...ids].sort((a, b) => b - a);
 }
 
+/** What the Postings list's action bar can do to the ticked postings, in its order. */
+export const POSTINGS_ACTIONS = ['open', 'done', 'remove'] as const;
+export type PostingsAction = (typeof POSTINGS_ACTIONS)[number];
+
 /**
- * How many postings Open all new or Mark all done may take on one press. Above it
- * the press asks first; at or below, it acts, and its Undo is the way back.
+ * How many postings Open or Mark done may take on one press. Above it the press asks
+ * first; at or below, it acts, and its Undo is the way back. Remove always asks.
  */
 export const CONFIRM_ABOVE = 10;
 
-export function asksFirst(n: number): boolean {
-  return n > CONFIRM_ABOVE;
+export function asksFirst(action: PostingsAction, n: number): boolean {
+  return action === 'remove' || n > CONFIRM_ABOVE;
 }
 
 /**
- * What "Open all new" opens: the postings still waiting, in one batch or in every
+ * What Open opens, of the postings it is given: the ones still waiting, in one batch or in every
  * batch (`batch` undefined), in the list's order. Never the batch a queue is
  * running (`running`) — the queue opens those itself, so opening them again would
  * double every tab. Empty: the button is disabled.

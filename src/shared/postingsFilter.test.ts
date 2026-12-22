@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
-  cleanupMatches, dayStart, dayValue, parseTerms, presetRange, siteOf, topSites, CLEANUP_PRESETS,
-  type CleanupFilter,
-} from './cleanup';
+  filterPostings, dayStart, dayValue, parseTerms, presetRange, siteOf, tickedPostings, tickState, topSites, ADDED_PRESETS,
+  type PostingsFilter,
+} from './postingsFilter';
 import { addUrls, applyStatus, deleteUrls } from './jobUrls';
 
 const DAY = 24 * 60 * 60 * 1000;
-const ANY: CleanupFilter = { view: 'any', match: '', keep: '' };
+const ANY: PostingsFilter = { view: 'any', match: '', keep: '' };
 
 /** Two pastes, a finish before the queue line (stale) and one after (done). */
 function build() {
@@ -25,8 +25,8 @@ function build() {
 }
 const LINE = 5 * DAY;
 const NOW = 12 * DAY;
-const urls = (f: Partial<CleanupFilter>) =>
-  cleanupMatches(build(), { ...ANY, ...f }, LINE).map((e) => e.url);
+const urls = (f: Partial<PostingsFilter>) =>
+  filterPostings(build(), { ...ANY, ...f }, LINE).map((e) => e.url);
 
 describe('parseTerms — the keyword boxes', () => {
   it('splits on commas and new lines, folds case and accents, drops the empty ones', () => {
@@ -46,7 +46,7 @@ describe('siteOf', () => {
   });
 });
 
-describe('cleanupMatches — what Remove would take', () => {
+describe('filterPostings — what the list shows', () => {
   it('is every visible posting, newest first, with no filter', () => {
     expect(urls({})).toHaveLength(5);
     expect(urls({})[0]).toBe('https://jobs.acme.test/careers/ingénieur');
@@ -54,7 +54,7 @@ describe('cleanupMatches — what Remove would take', () => {
 
   it('leaves out a posting already removed', () => {
     const list = deleteUrls(build(), ['https://www.linkedin.com/jobs/view/1'], NOW);
-    expect(cleanupMatches(list, ANY, LINE)).toHaveLength(4);
+    expect(filterPostings(list, ANY, LINE)).toHaveLength(4);
   });
 
   it('takes a posting whose link has any of the terms', () => {
@@ -88,7 +88,7 @@ describe('cleanupMatches — what Remove would take', () => {
       'https://www.linkedin.com/jobs/view/5',
     ], 1 * DAY).list;
     const kept = (keep: string) =>
-      cleanupMatches(list, { ...ANY, keep }, LINE).map((e) => e.url).sort();
+      filterPostings(list, { ...ANY, keep }, LINE).map((e) => e.url).sort();
     expect(kept('remote')).toEqual(['https://remotework.co.il/jobs/123', 'https://www.linkedin.com/jobs/view/5']);
     // The site's name is no word of the posting's, so it spares nothing.
     expect(kept('linkedin')).toHaveLength(5);
@@ -145,7 +145,7 @@ describe('presetRange — the one-press chips under the dates', () => {
   });
 
   it('offers every preset it can fill', () => {
-    for (const key of CLEANUP_PRESETS) expect(presetRange(key, now)).toBeTruthy();
+    for (const key of ADDED_PRESETS) expect(presetRange(key, now)).toBeTruthy();
   });
 });
 
@@ -160,11 +160,29 @@ describe('topSites — the chips under the keyword box', () => {
   });
 });
 
-describe('cleanupMatches — a batch is every add into it', () => {
+describe('filterPostings — a batch is every add into it', () => {
   it('takes two presses of Add into one batch together', () => {
     const list = addUrls(build(), ['https://boards.example/postings/late'], 11 * DAY, 10 * DAY).list;
-    const taken = cleanupMatches(list, { ...ANY, batch: 10 * DAY }, LINE).map((e) => e.url);
+    const taken = filterPostings(list, { ...ANY, batch: 10 * DAY }, LINE).map((e) => e.url);
     expect(taken).toHaveLength(3);
     expect(taken).toContain('https://boards.example/postings/late');
+  });
+});
+
+describe('ticks — an action takes the rows shown that are ticked', () => {
+  const [a, b, c] = build();
+
+  it('starts with every row ticked, and leaves out what was unticked', () => {
+    expect(tickedPostings([a, b, c], new Set())).toEqual([a, b, c]);
+    expect(tickedPostings([a, b, c], new Set([b.url]))).toEqual([a, c]);
+  });
+
+  it('is all, some or none of the rows shown', () => {
+    expect(tickState([a, b], new Set())).toBe('all');
+    expect(tickState([a, b], new Set([a.url]))).toBe('some');
+    expect(tickState([a, b], new Set([a.url, b.url]))).toBe('none');
+    // An unticked row a filter hides says nothing about the ones shown.
+    expect(tickState([a, b], new Set([c.url]))).toBe('all');
+    expect(tickState([], new Set())).toBe('none');
   });
 });

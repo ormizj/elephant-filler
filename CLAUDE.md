@@ -67,18 +67,18 @@ store.
   `sync` (the Sync tab at its "What syncs" lists), `documents` (the seeded
   cover-letter file with Preview · Download beside an empty CV), `sync-guide`, `queue-added`
   (one press of "Add to queue" — the result line with its Undo; it goes after ten
-  seconds, so hover it to keep it), `postings` (the Postings view, built as Clean up is:
-  Status with its count badges, Link has with its site chips, Leave out if, Added,
-  Batch — with `&queue=running` the running batch first in it — Open all new and Mark
-  all done with their counts, and the "16 postings" line), `postings-confirm` (Open all
-  new past ten: the calm confirm with its count — the mock adds eight waiting postings
-  for it, re-seeded every load), `postings-result` (the same, answered: "Opened 13
-  postings" with its Undo — hover it to keep it), `batches` (the
-  session panel: Start's batch picker), `add-to` (Add to, on the newest batch),
-  `cleanup` (the Clean up view with
-  "linkedin" in Link has and one row unticked), `cleanup-removed` (the same right after
-  its Remove, confirmed — the result line with its Undo; both states re-seed the store
-  on every load, because they act on it), and `fresh` (an
+  seconds, so hover it to keep it), `postings` (the Postings view:
+  its filters — Status with its count badges, Link has with its site chips, Leave out
+  if, Added, Batch, with `&queue=running` the running batch first in it — then the
+  action bar on top of its list), `postings-unticked` ("linkedin" in Link has, one row
+  unticked), `postings-remove` (Remove chosen, the bar's button red),
+  `postings-remove-confirm` (the question in the bar), `postings-removed` (the result
+  line with its Undo; re-seeded on every load, because it acts on the store),
+  `postings-confirm` (Open past ten: the question with its count — the mock adds eight
+  waiting postings for it, re-seeded every load), `postings-result` (the same,
+  answered: "Opened 13 postings" with its Undo — hover it to keep it), `batches` (the
+  session panel: Start's batch picker), `add-to` (Add to, on the newest batch), and
+  `fresh` (an
   empty store — the getting-started checklist).
 - **`&sync=synced|running|failed|mismatch|never`** (on `page=options` or
   `page=popup`) makes the mock's account connected in that state — the Options
@@ -658,7 +658,7 @@ submits by hand, so closing the tab is the one "done" the extension hears.
 posting opens. **Next → always closes its tab** too (`SESSION_SKIP` — the message
 keeps its old name), `SKIP_CLOSE_DELAY_MS` after the press (so the press is seen to
 land), and frees the slot at once. Next on a
-posting removed while its tab was open (Clean up) closes the tab and leaves the
+posting removed while its tab was open (Postings → Remove) closes the tab and leaves the
 posting removed — logging `done` after a tombstone would bring it back. Tabs that closed while the worker slept are finished the
 same way in `liveTabs()`. A child tab finishes nothing.
 
@@ -733,7 +733,7 @@ the tabs), `pillQueueText`, `queueStateText(state, batchName)`, `queueCountText`
   in and out of a long tab**: every tab opens on a **section switch** (`.seg`, a
   `role=tablist` of `.seg-btn`s spanning the section) that shows **one view at a
   time** — Queue: Queue (stats, session, Add to the queue, and the Getting started
-  card under the switch) · Postings · Clean up; Profile: Details · Documents · Answers n;
+  card under the switch) · Postings; Profile: Details · Documents · Answers n;
   Questions: Also asked as n · Won't fill n; Settings: Behavior · Queue tabs · Review
   card; Sync: Sync · Backup; Help: How it works · Setting up sync —
   so the way back is the same one press as the way there — a jump row that only went
@@ -763,70 +763,56 @@ the tabs), `pillQueueText`, `queueStateText(state, batchName)`, `queueCountText`
   there is no dialog. The line goes after `ADD_RESULT_MS` (10s), on the next add, or
   when the box is typed in; the clock stops while the pointer is on the line or focus
   is in it, so the Undo never vanishes from under the hand reaching for it); the
-  Postings view is newest first (`lastAddedAt`), ten at a time (`PAGE_SIZE`), and is
-  **built as Clean up is** (December 2026: it had batch cards above three filters, a
-  different header and no count) — the heading with its `?` and one line
-  (`CONCEPT_HELP.postings`), **Clean up's five filters** as the same fields in the same
-  order (`url-status`, `url-match` + `url-sites`, `url-keep` worded **Leave out if** —
-  on a list that shows, what Keep if spares is left out — `url-from`/`url-to`/`url-ages`,
-  `url-batch`), each with its `?` (`POSTINGS_HELP`, worded "Shows"), the action row
-  (Open all new · Mark all done · Clear filters, then the result with its Undo), the
-  count line (`#url-summary`, `postingsSummary`:
-  "16 postings", "4 postings match"), then the rows. **One code path draws both
-  panels**: `FilterPanel` (`{prefix, get, put, redraw}`, `POSTINGS_PANEL` over
-  `postingsFilter`, `CLEANUP_PANEL` over `cleanupFilter`, both a `CleanupFilter`
-  matched by `cleanupMatches`) with `renderFilterPanel` (`renderStatusChips`,
-  `renderSiteChips`, `renderBatchSelect`, `renderAddedRange`), `initFilterPanel`,
-  `filterIsSet` and `clearFilterPanel` — a change to one view's filters is a change to
-  both. **Open all new**
-  (`openAllUrls` in `shared/batches.ts`) opens the `new` postings the list shows — the
-  Batch picked, or every batch — never the batch a queue is running (the queue opens
-  those), worded as Clean up's Remove ("Open 5 new postings"), disabled when there are
-  none; each in a tab of
+  Postings view (`#postings-section`) is **one list, its filters above it and one
+  action bar on top of it** (December 2026: a second view, Clean up, held the same five
+  filters over the same list to remove from it, and the bulk buttons got lost among the
+  filters). Newest first (`lastAddedAt`), ten at first (`PAGE_SIZE`), up to
+  `MORE_POSTINGS` (100) more for each Show more. **The filters**
+  (`shared/postingsFilter.ts`, pure: `filterPostings`) combine (AND): Status (Any · New
+  · Done · Stale, each counted against the other filters), **Link has** (any
+  comma-separated term, anywhere in the decoded, folded URL — the top sites are chips
+  that write themselves into the box), **Leave out if** (any term hides — read after the
+  domain only, path · query · `#`, so it judges the posting and never a whole site whose
+  name holds the word), **Added** (two date boxes, either end open, with one-press chips
+  that fill them, and the range in words under them, `addedRangeText`) and **Batch**
+  (`batchSummaries`). Each name carries a `?` (`POSTINGS_HELP`), opening under its
+  control; **Clear filters** follows them and shows only while one is set. **The action
+  bar** (`.action-bar`, `#postings-bar`, `renderPostingsBar`) is accent-tinted, joined
+  to the rows as one object (`.acted-list`) and sticks under the tabs (`--topbar-h`;
+  `data-bar-stuck` takes the scroll fade off it), so it never reads as one more filter:
+  a **tick box** for every row the filters show, with the count as its label
+  (`postingsSummary`: "15 of 16 ticked"), **one choice** (`#postings-action`: Open in
+  tabs (5) · Mark done (5) · Remove (15)) and **one button** that says what it will do
+  (`postingsGoText`; red for Remove). Never a row of buttons. After any action the choice
+  goes back to Open, so Remove is not left armed. **An action takes the ticked rows the
+  filters show, drawn or not** (`postingsTargets`, the one place filters + ticks become
+  postings). Rows start ticked; `unticked` holds the ones the user unticked, page state
+  that survives filter changes, Clear filters, redraws and actions — a spared row must
+  never come back into a Remove by itself. **Open** (`openAllUrls` in
+  `shared/batches.ts`) takes the `new` ones, never the batch a queue is running (the
+  queue opens those), each in a tab of
   its own, without a queue (no slots) — but **closing one finishes its posting**, as a
   queue tab's close does (`openedTabs` in `chrome.storage.session`, beside `queueTabs`;
   `onTabClosed`; `settings.openedTabsFinish`, on, read only by `finishesOpenedTabs`).
-  **Mark all done** marks every `new` posting the list shows `done` (`markDone` in
-  `jobUrls.ts`) — the running batch's too: the queue skips a done posting. **Past ten
-  either asks first** (`asksFirst`, `CONFIRM_ABOVE` in `batches.ts`; `#postings-confirm`,
-  a `.confirm.calm` — accent, not the warning red, because nothing is removed — its
-  count following the list while open; Cancel or Escape gives the focus back to the
-  button); ten or fewer acts on the press. **Both have an Undo** (`#postings-result`,
-  held like `#add-result`): Mark's sets each back with `unfinish`; Open's is
+  **Mark done** takes the `new` ones (`markDone` in `jobUrls.ts`) — the running batch's
+  too: the queue skips a done posting. **Remove** takes them all: tombstones in one
+  `mutateJobUrls` (`deleteUrls`). **Asking** (`asksFirst`): Remove always, naming the
+  other browser with sync on; the others past `CONFIRM_ABOVE` (10). The question takes
+  the place of the choice and its button, in the bar, its count live; Cancel or Escape
+  gives the focus back to the button. **Each has an Undo** in the bar
+  (`#postings-result`, held like `#add-result`): Remove's is `restoreUrls`; Mark's sets
+  each back with `unfinish`; Open's is
   `MSG.UNDO_OPEN` → `undoOpen` — it stops a run still staggering, **unmaps first** (Stop's
   pattern, so the close finishes nothing), closes the tabs still open, and `unfinish`es
   what a closed one finished. `OPEN_URLS` answers at once with the run's `since`, which
   the Undo names: `unfinish` reaches only a `done` logged at or after it. Words:
-  `openNewText`, `markDoneText`, `postingsConfirmText`, `postingsResultText`,
-  `postingsUndoneText` in labels.ts. **Removing
-  postings is Clean up's alone** — there is no Remove stale or Clear all (December
-  2026: Clean up does both, with a preview, a confirm and an Undo; and removing done
-  postings loses what keeps a finished link from being added again as new) — see
-  Stale, under Job-URL database. **A row carries
-  no status tag** (the filters say it): its small line does — `postingLine`, "added
-  yesterday · done today · earlier batch", in relative days as Clean up's rows are; its
-  own status select and Remove trail it. **Clean up**
-  (`#cleanup-section`, `shared/cleanup.ts` pure) removes a slice of the queue: Status
-  (Any · New · Done · Stale, each counted against the other filters), **Link has**
-  (any comma-separated term, anywhere in the decoded, folded URL — the top sites are
-  chips that write themselves into the box), **Keep if** (any term spares — read after
-  the domain only, path · query · `#`, so it judges the posting and never spares a whole
-  site whose name holds the word), **Added**
-  (two date boxes, either end open, with one-press chips — Today, Last 7 days… — that
-  fill them, and the range in words under them, `addedRangeText`), and **Batch** (the
-  queue's own batches, `batchSummaries` — `batchOf` per posting, so they sync with
-  the log). Every filter combines (AND). The
-  preview under the button is exactly what Remove takes — every match,
-  `CLEANUP_PAGE` (100) at a time with Show more (Remove takes every ticked match,
-  drawn or not; a filter change goes back to the first page). Each filter's name carries a `?` explaining exactly how it
-  matches (`CLEANUP_HELP` in help.ts, typed by `CleanupFilterKey`); each filter is a
-  `.field` (its name over its control) and its panel opens at the end of that field,
-  under the control. A row unticked stays kept (`cleanupKept`) through filter
-  changes, redraws and the Remove itself. **Remove asks first** (`#cleanup-confirm`,
-  the count kept live while open, naming the other browser with sync on), then
-  tombstones in one `mutateJobUrls` (`deleteUrls`) and shows "Removed n postings" with
-  an Undo, held like `#add-result` (`holdableResult`). Filter state lives in module
-  variables: `renderQueue` redraws the view on every storage change.
+  the `postings…Text` functions in labels.ts. There is no Remove stale or Clear all:
+  removing done postings loses what keeps a finished link from being added again as new
+  — see Stale, under Job-URL database. **A row carries no status tag** (the filters say
+  it): its small line does — `postingLine`, "added yesterday · done today · earlier
+  batch", in relative days; its tick leads it, its own status select and Remove (with a
+  toast Undo) trail it. Filter state lives in module variables: `renderQueue` redraws
+  the view on every storage change, giving the focus back to the row control that had it.
 - **Counts** beside a label — the section switch's "Answers 25", "Won't fill 2",
   the filter chips' "All 9" — are the shared soft badge `.cf-count`
   (primitives.css): an inset pill with a hairline and tabular figures, turning to
@@ -988,8 +974,10 @@ places, 0 to 24px between the same two things). The primitives sit at the top of
    buttons fill the row between them (never wrapping their labels) and the status
    takes its own line. Inline buttons only in a **compound control** (`.compound`:
    one value and the button that completes it — a wording and Add, the redirect URI
-   and Copy). A **list** has its filters, search and bulk actions *above* it,
-   "add one" after it, per-item controls trailing. A **bar** (`.confirm`,
+   and Copy). A **list** has its filters and search *above* it, "add one" after
+   it, per-item controls trailing; its bulk actions sit in an **action bar** joined to
+   its top (`.action-bar`: a tick box, one choice, one button — tinted, so it stands
+   apart from the filters, and never a row of buttons). A **bar** (`.confirm`,
    `.sync-mismatch`) is its message with an action row under it. The **savebar** is
    `[Save …] Unsaved changes`.
 5. **One rhythm**: `--gap-hint` 4 (control → hint, heading → its line), `--gap-label`
@@ -1015,8 +1003,7 @@ places, 0 to 24px between the same two things). The primitives sit at the top of
 (`.row`, `.grid`, `.fld`…), no `style=` and no `.primary`, and that every control in
 options.html is named. The E2E "Options: one left edge and one rhythm" measures every
 tab and view at 1100 and 390px: each visible child of a section or `.stack` on the
-content edge and 16px from the last (4 after a heading's line, 24 before a subgroup,
-8 from a list's caption), and each `.field`'s words on its control's edge, 6px above
+content edge and 16px from the last (4 after a heading's line, 24 before a subgroup), and each `.field`'s words on its control's edge, 6px above
 it.
 
 ### In-app help
@@ -1024,7 +1011,7 @@ it.
 Settings `?` toggles and captions (`SETTINGS_HELP`, `Record<keyof Settings, …>` —
 a new setting fails typecheck until it is explained), the Help tab
 (`CONCEPT_HELP`, the sync guide `SYNC_SETUP_STEPS`/`SYNC_TROUBLESHOOTING`), the
-Clean up filters (`CLEANUP_HELP`), and
+Postings filters (`POSTINGS_HELP`), and
 the card's banner `?`. Copy written into a surface instead of the catalog is a
 bug. `help.test.ts` also refuses any entry that promises to send ("press Apply").
 
@@ -1227,8 +1214,8 @@ runs it only resizes.
 **A batch's state is shown, never stored** (`batchState`, pure: `running` — the
 active session's batch — `started` "In progress", `fresh` "Not started", `finished`
 — nothing waiting — and `stale`, finished and older than the stale line;
-`BATCH_STATE_TEXT` words them). The Batch lists of Postings and Clean up
-(`renderBatchSelect`) name them all, grouping the open — the running one first — and
+`BATCH_STATE_TEXT` words them). The Postings' Batch filter
+(`renderBatchSelect`) names them all, grouping the open — the running one first — and
 the finished in `<optgroup>`s, the state in each option's words (`batchOptionText`).
 There are no batch cards: the session panel and the queue blocks carry the running
 batch's progress.
@@ -1265,7 +1252,7 @@ no tab — the one of the tab in front. `openOptions` (`background/openOptions.t
 link opens a new page there; plain Options goes to the Options tab already *in that
 group* (`runtime.getContexts`), never one in another, and from no group is
 `openOptionsPage` as ever. It sets no `openerTabId`: from a queue tab the page would be
-adopted as an employer's form (`adoptChildTab`). `openUrls` (Open all new) joins the
+adopted as an employer's form (`adoptChildTab`). `openUrls` (Postings → Open) joins the
 group of the tab it was pressed in. **The Options page's own links and Preview need
 nothing**: Chrome puts a `target=_blank` or `window.open` tab in its opener's group (the
 E2E "Tab groups" holds all of them). A new `tabs.create` in the worker goes through
@@ -1296,7 +1283,7 @@ tombstone — exactly, so `lastAddedAt` knows a `new` that close behind a `delet
 an Undo, not a re-add, and the posting keeps its place and its batch (a hand cannot
 re-add that fast; a posting whose last event is no longer that tombstone is left
 alone), `markDone` moves many `new` postings to `done` in one pass, and `unfinish`
-is the Undo of a bulk finish (Mark all done, or the tabs Open all new opened and the
+is the Undo of a bulk finish (Postings → Mark done, or the tabs its Open opened and the
 user closed): a `new` logged `RESTORE_GAP_MS` after a `done` at or after `since`, which
 `isRestore` also knows for an Undo (same place, same batch),
 `jobUrlStats` aggregates for the dashboard. `urlImport.ts`
@@ -1334,7 +1321,7 @@ and no timer assigns anything; before any queue has run nothing is stale.
 `staleBefore` is the one reader of `settings.markStalePostings` (off: no line).
 When a posting was finished is
 `finishedAt`: its latest move into `done`, passing over a `done` logged straight
-after a `deleted` — that is an Undo of a removal, not a finish, so Clean up's
+after a `deleted` — that is an Undo of a removal, not a finish, so Remove's
 Undo brings stale postings back stale and a restored row does not read "done today".
 
 ### Syncing
@@ -1388,7 +1375,7 @@ compare-and-swap retry safe: a lost race is repaired by merging again.
 Things that follow, each with a test:
 
 - **Deletion is a tombstone, never a splice**: a `'deleted'` log event for a
-  posting (`deleteUrls` — Clean up's Remove), a `null` unit for everything else.
+  posting (`deleteUrls` — Postings → Remove), a `null` unit for everything else.
   A union can only grow, so a spliced entry returns on the next sync. Both kinds
   of tombstone are pruned after 90 days at the storage edge (`pruneTombstones`,
   `pruneUnits`), never in the merge, which must not depend on `now`.
@@ -1571,7 +1558,7 @@ deep-links there rather than carrying a copy, and `CONCEPT_HELP.syncClient` says
   (`aria-disabled`, never the `disabled` property, so the press can still explain
   itself) and `nextPosting` refuses.
 - **Closing a queue tab only ever moves `new` → `done`** (`finishOnClose`) — and so
-  does closing a tab Postings → Open all new opened (`openedTabsFinish`). A
+  does closing a tab Postings → Open opened (`openedTabsFinish`). A
   child tab finishes nothing. **An Undo that closes tabs unmaps them first**
   (`undoOpen`), like Stop, so its close finishes nothing. **Stop finishes nothing**: it unmaps the queue's tabs
   before closing them, and their postings stay `new`.

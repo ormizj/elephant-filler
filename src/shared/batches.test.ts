@@ -195,10 +195,15 @@ describe('splitBatches — open ones, then the finished fold', () => {
   });
 });
 
-describe('asksFirst — a bulk Open or Mark done asks only above ten', () => {
-  it('acts at once up to ten, asks above', () => {
-    expect(asksFirst(0)).toBe(false);
-    expect(asksFirst(10)).toBe(false);
-    expect(asksFirst(11)).toBe(true);
+describe('asksFirst — before a bulk action on the Postings list', () => {
+  it('Open and Mark done act at once up to ten, and ask above', () => {
+    for (const action of ['open', 'done'] as const) {
+      expect(asksFirst(action, 10)).toBe(false);
+      expect(asksFirst(action, 11)).toBe(true);
+    }
+  });
+
+  it('Remove always asks', () => {
+    expect(asksFirst('remove', 1)).toBe(true);
   });
 });

@@ -11,10 +11,10 @@ import {
   ACTION_LABELS, FLOW_TEXT, JOB_STATUS_LABELS, STATUS_TEXT,
   addedText, phoneSplitLines, pillText, pillAria, pillQueueText, queueStateText, queueCountText, queueLeftText,
   PILL_ARIA, QUEUE_CONTROL_ARIA, type ActionKey,
-  removedText, openNewText, markDoneText, postingsConfirmText, postingsConfirmButton, postingsResultText,
-  postingsUndoneText, cleanupSummary, postingsSummary, batchName, batchPickText, batchAddText, NEW_BATCH_TEXT, BATCH_STATE_TEXT, batchOptionText, postingLine, addedRangeText, CLEANUP_PRESET_LABELS,
+  postingsActionText, postingsGoText, postingsConfirmText, postingsConfirmButton, postingsResultText,
+  postingsUndoneText, postingsSummary, batchName, batchPickText, batchAddText, NEW_BATCH_TEXT, BATCH_STATE_TEXT, batchOptionText, postingLine, addedRangeText, ADDED_PRESET_LABELS,
 } from './labels';
-import { CLEANUP_PRESETS } from './cleanup';
+import { ADDED_PRESETS } from './postingsFilter';
 import { STATUS_LABELS } from './fieldStatus';
 import { DOT_LEGEND } from './help';
 import { ALL_JOB_STATUSES } from './jobUrls';
@@ -121,25 +121,13 @@ describe('the queue in words', () => {
   });
 });
 
-describe('Clean up — what the view says', () => {
-  it('counts what one press of Remove took out', () => {
-    expect(removedText(1)).toBe('Removed 1 posting');
-    expect(removedText(42)).toBe('Removed 42 postings');
-  });
-
-  it('says how many match, and how many of them are ticked when not all are', () => {
-    expect(cleanupSummary(0, 0)).toBe('Nothing matches');
-    expect(cleanupSummary(5, 5)).toBe('5 postings match');
-    expect(cleanupSummary(1, 1)).toBe('1 posting matches');
-    expect(cleanupSummary(42, 40)).toBe('42 postings match · 40 ticked');
-  });
-
-  it('counts the Postings list: every posting unfiltered, what matches once filtered', () => {
-    expect(postingsSummary(16, false)).toBe('16 postings');
-    expect(postingsSummary(1, false)).toBe('1 posting');
-    expect(postingsSummary(4, true)).toBe('4 postings match');
-    expect(postingsSummary(1, true)).toBe('1 posting matches');
-    expect(postingsSummary(0, true)).toBe('Nothing matches');
+describe('Postings — what the list says', () => {
+  it('counts the list and what of it is ticked', () => {
+    expect(postingsSummary(16, 16)).toBe('16 postings, all ticked');
+    expect(postingsSummary(1, 1)).toBe('1 posting, ticked');
+    expect(postingsSummary(16, 15)).toBe('15 of 16 ticked');
+    expect(postingsSummary(16, 0)).toBe('None of 16 ticked');
+    expect(postingsSummary(0, 0)).toBe('No postings');
   });
 
   it('says the Added range in words, whichever ends are set', () => {
@@ -156,7 +144,7 @@ describe('Clean up — what the view says', () => {
   });
 
   it('words every Added chip', () => {
-    for (const key of CLEANUP_PRESETS) expect(CLEANUP_PRESET_LABELS[key]).toBeTruthy();
+    for (const key of ADDED_PRESETS) expect(ADDED_PRESET_LABELS[key]).toBeTruthy();
   });
 
   it('names a batch by its day, with the time only when another began that day', () => {
@@ -240,26 +228,36 @@ describe('phoneSplitLines — how the numbers in the profile split', () => {
   });
 });
 
-describe('Postings — Open all new and Mark all done, in words', () => {
-  it('counts the postings in the buttons, and names the action at none', () => {
-    expect(openNewText(0)).toBe('Open all new');
-    expect(openNewText(1)).toBe('Open 1 new posting');
-    expect(openNewText(12)).toBe('Open 12 new postings');
-    expect(markDoneText(0)).toBe('Mark all done');
-    expect(markDoneText(12)).toBe('Mark 12 done');
+describe('Postings — the action bar, in words', () => {
+  const ctx = { finishesOnClose: true, syncOn: false };
+
+  it('counts what each action would take, in the dropdown and on the button', () => {
+    expect(postingsActionText('open', 5)).toBe('Open in tabs (5)');
+    expect(postingsActionText('done', 0)).toBe('Mark done (0)');
+    expect(postingsActionText('remove', 15)).toBe('Remove (15)');
+    expect(postingsGoText('open', 1)).toBe('Open 1 posting');
+    expect(postingsGoText('done', 12)).toBe('Mark 12 done');
+    expect(postingsGoText('remove', 15)).toBe('Remove 15 postings');
+    expect(postingsGoText('open', 0)).toBe('Open');
   });
 
-  it('asks with the count, and says what closing a tab does only when it does it', () => {
-    expect(postingsConfirmText('open', 12, true)).toBe('Open 12 postings in new tabs? Closing a tab marks its posting done.');
-    expect(postingsConfirmText('open', 12, false)).toBe('Open 12 postings in new tabs?');
-    expect(postingsConfirmText('done', 1, true)).toBe('Mark 1 posting done?');
+  it('asks with the count, and says what else the press will do only when it does it', () => {
+    expect(postingsConfirmText('open', 12, ctx)).toBe('Open 12 postings in new tabs? Closing a tab marks its posting done.');
+    expect(postingsConfirmText('open', 12, { ...ctx, finishesOnClose: false })).toBe('Open 12 postings in new tabs?');
+    expect(postingsConfirmText('done', 1, ctx)).toBe('Mark 1 posting done?');
+    expect(postingsConfirmText('remove', 1, ctx)).toBe('Remove 1 posting from the queue?');
+    expect(postingsConfirmText('remove', 2, { ...ctx, syncOn: true })).toMatch(/^Remove 2 postings from the queue\? .*other browser/);
     expect(postingsConfirmButton('open')).toBe('Open');
     expect(postingsConfirmButton('done')).toBe('Mark done');
+    expect(postingsConfirmButton('remove')).toBe('Remove');
   });
 
   it('says what one press did, and what its Undo took back', () => {
     expect(postingsResultText('open', 12)).toBe('Opened 12 postings');
     expect(postingsResultText('done', 1)).toBe('Marked 1 posting done');
+    expect(postingsResultText('remove', 42)).toBe('Removed 42 postings');
+    expect(postingsUndoneText('remove', 1)).toBe('Put that posting back');
+    expect(postingsUndoneText('remove', 4)).toBe('Put those 4 postings back');
     expect(postingsUndoneText('open', 12)).toBe('Closed those 12 tabs');
     expect(postingsUndoneText('open', 1)).toBe('Closed that tab');
     expect(postingsUndoneText('done', 3)).toBe('Set those 3 postings back to New');

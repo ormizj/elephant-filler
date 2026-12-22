@@ -1,24 +1,25 @@
 /**
- * Options → Queue → Clean up: which postings a filter takes out, and the choices
- * the filter offers (the sites in the queue; the batches are `batchSummaries`).
+ * Options → Queue → Postings: which postings its filters show, which of those are
+ * ticked, and the choices the filters offer (the sites in the queue; the batches are
+ * `batchSummaries`).
  *
  * Pure. Nothing here is stored: a posting's batch is in its own log (`batchOf`),
  * so batches come with the job log and sync with it.
  *
- * Loose on purpose, like the lists' search: this picks what the user sees in a
- * preview before pressing Remove (and can undo), it decides nothing on a form.
+ * Loose on purpose, like the lists' search: this picks what the user sees in the
+ * list before pressing an action (and can undo), it decides nothing on a form.
  */
 
 import { batchOf, jobView, lastAddedAt, visibleUrls, type JobView } from './jobUrls';
 import { foldText } from './listSearch';
 import type { JobUrlEntry } from './types';
 
-export interface CleanupFilter {
+export interface PostingsFilter {
   /** `any`, or one view of a posting: waiting, done, or done in an older batch (stale). */
   view: JobView | 'any';
-  /** "Link has": any of these terms takes a posting. Empty = every posting. */
+  /** "Link has": any of these terms shows a posting. Empty = every posting. */
   match: string;
-  /** "Keep if": any of these terms, after the domain, keeps a posting the rest would take. */
+  /** "Leave out if": any of these terms, after the domain, hides a posting the rest would show. */
   keep: string;
   /** Added at or after this time (the start of a day); absent = no lower end. */
   addedFrom?: number;
@@ -28,7 +29,7 @@ export interface CleanupFilter {
   batch?: number;
 }
 
-export const EMPTY_CLEANUP: CleanupFilter = { view: 'any', match: '', keep: '' };
+export const EMPTY_FILTER: PostingsFilter = { view: 'any', match: '', keep: '' };
 
 /** The terms of a keyword box: comma or line separated, folded, none empty. */
 export function parseTerms(text: string): string[] {
@@ -55,7 +56,7 @@ function matchable(text: string): string {
 
 /**
  * What comes after the domain — the path, the query and the `#` — which is what
- * "Keep if" reads. It judges the posting, not the site: "remote" spares
+ * "Leave out if" reads. It judges the posting, not the site: "remote" leaves out
  * `…/remote-dev-4`, never every link on remotework.co.il. A link that does not
  * parse is read whole.
  */
@@ -69,13 +70,13 @@ function afterHost(url: string): string {
 }
 
 /**
- * The postings a filter takes, newest first (the Postings list's order): every
- * condition must hold — the status, any "Link has" term, no "Keep if" term, the
+ * The postings a filter shows, newest first: every condition must hold — the
+ * status, any "Link has" term, no "Leave out if" term, the
  * days it was added between, the batch.
  */
-export function cleanupMatches(
+export function filterPostings(
   list: JobUrlEntry[],
-  filter: CleanupFilter,
+  filter: PostingsFilter,
   staleLine: number,
 ): JobUrlEntry[] {
   const match = parseTerms(filter.match);
@@ -101,6 +102,23 @@ export function cleanupMatches(
       return true;
     })
     .sort((a, b) => lastAddedAt(b) - lastAddedAt(a));
+}
+
+/**
+ * The rows shown that are ticked — what an action takes. Rows start ticked, so only
+ * the unticked are kept track of, by URL: a link that arrives later is ticked too.
+ */
+export function tickedPostings(shown: JobUrlEntry[], unticked: ReadonlySet<string>): JobUrlEntry[] {
+  return shown.filter((e) => !unticked.has(e.url));
+}
+
+export type TickState = 'all' | 'some' | 'none';
+
+/** What the tick box over the list shows; an empty list has nothing ticked. */
+export function tickState(shown: JobUrlEntry[], unticked: ReadonlySet<string>): TickState {
+  const n = tickedPostings(shown, unticked).length;
+  if (n === 0) return 'none';
+  return n === shown.length ? 'all' : 'some';
 }
 
 export interface SiteCount {
@@ -140,15 +158,15 @@ export function dayValue(ts: number): string {
 }
 
 /** The one-press chips under the Added dates. */
-export const CLEANUP_PRESETS = ['today', 'week', 'month', 'overWeek', 'overMonth'] as const;
-export type CleanupPreset = (typeof CLEANUP_PRESETS)[number];
+export const ADDED_PRESETS = ['today', 'week', 'month', 'overWeek', 'overMonth'] as const;
+export type AddedPreset = (typeof ADDED_PRESETS)[number];
 
 /**
  * What a chip writes into the two date boxes. The boxes stay the one source of
  * truth — a chip fills them, the user can move either end after — so "Last 7
  * days" is today and the six before it, and "Over a week ago" ends eight days back.
  */
-export function presetRange(preset: CleanupPreset, now: number = Date.now()): { from: string; to: string } {
+export function presetRange(preset: AddedPreset, now: number = Date.now()): { from: string; to: string } {
   const back = (days: number) => {
     const d = new Date(now);
     return dayValue(new Date(d.getFullYear(), d.getMonth(), d.getDate() - days).getTime());

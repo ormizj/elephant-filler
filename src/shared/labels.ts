@@ -18,8 +18,8 @@ import type { JobUrlStatus, LearnNote, LearnVerb, MatchConfidence } from './type
 import { derivePhoneParts } from './phoneParts';
 import type { SyncBadgeState } from './syncBadge';
 import type { JobView } from './jobUrls';
-import type { CleanupPreset } from './cleanup';
-import type { BatchState, BatchSummary } from './batches';
+import type { AddedPreset } from './postingsFilter';
+import type { BatchState, BatchSummary, PostingsAction } from './batches';
 import { daysBack, formatDay, formatDayTime, relativeDay } from './timeText';
 
 export interface StatusText {
@@ -159,7 +159,7 @@ export function batchPickText(b: Pick<BatchSummary, 'waiting' | 'done'>, name: s
 }
 
 /**
- * A batch in a list labelled for batches (Add to, Clean up's Batch): "Dec 5 · 12
+ * A batch in a list labelled for batches (Add to): "Dec 5 · 12
  * links".
  */
 export function batchAddText(b: Pick<BatchSummary, 'total'>, name: string): string {
@@ -175,10 +175,10 @@ export const BATCH_STATE_TEXT: Record<BatchState, string> = {
   stale: 'Stale',
 };
 
-/** The Batch lists (Postings, Clean up): the group after the open batches. */
+/** The Batch lists (Postings' filter): the group after the open batches. */
 export const FINISHED_BATCHES_TEXT = 'Finished batches';
 
-/** A batch in the Batch lists (Postings, Clean up), its state in words: "Dec 1 · 5 links · stale". */
+/** A batch in the Batch lists (Postings' filter), its state in words: "Dec 1 · 5 links · stale". */
 export function batchOptionText(b: Pick<BatchSummary, 'total'>, name: string, state: BatchState): string {
   return `${batchAddText(b, name)} · ${BATCH_STATE_TEXT[state].toLowerCase()}`;
 }
@@ -264,64 +264,84 @@ export function addedText(added: number, already: number, into?: string): { titl
   };
 }
 
-/** What one press of Clean up's Remove took out — the line beside it, with its Undo. */
-export function removedText(n: number): string {
-  return `Removed ${n} posting${n === 1 ? '' : 's'}`;
-}
-
-/** The two bulk actions on the Postings view. */
-export type PostingsAction = 'open' | 'done';
-
 const postings = (n: number): string => `${n} posting${n === 1 ? '' : 's'}`;
 
-/** "Open all new", worded as Clean up's Remove: the count in the words. */
-export function openNewText(n: number): string {
-  return n ? `Open ${n} new posting${n === 1 ? '' : 's'}` : 'Open all new';
+/** The action bar's dropdown: each action, with how many postings it would take. */
+const POSTINGS_ACTION_TEXT: Record<PostingsAction, string> = {
+  open: 'Open in tabs',
+  done: 'Mark done',
+  remove: 'Remove',
+};
+export function postingsActionText(action: PostingsAction, n: number): string {
+  return `${POSTINGS_ACTION_TEXT[action]} (${n})`;
 }
 
-/** "Mark all done", with the count. */
-export function markDoneText(n: number): string {
-  return n ? `Mark ${n} done` : 'Mark all done';
+/** The bar's one button: what a press does, with the count; at none, the verb alone. */
+export function postingsGoText(action: PostingsAction, n: number): string {
+  if (n === 0) return postingsConfirmButton(action);
+  switch (action) {
+    case 'open': return `Open ${postings(n)}`;
+    case 'done': return `Mark ${n} done`;
+    case 'remove': return `Remove ${postings(n)}`;
+  }
 }
 
-/** The Postings confirm: how many, and — opening — what closing a tab will do. */
-export function postingsConfirmText(action: PostingsAction, n: number, finishesOnClose: boolean): string {
-  if (action === 'done') return `Mark ${postings(n)} done?`;
-  const tail = finishesOnClose ? ' Closing a tab marks its posting done.' : '';
-  return `Open ${postings(n)} in new tabs?${tail}`;
+/** What a confirm has to say besides the count. */
+export interface PostingsConfirmContext {
+  /** Closing a tab Open opened marks its posting done (`openedTabsFinish`). */
+  finishesOnClose: boolean;
+  /** Sync is on: a removal reaches the other browser. */
+  syncOn: boolean;
+}
+
+/** The bar's confirm: how many, and what the press will do besides. */
+export function postingsConfirmText(action: PostingsAction, n: number, ctx: PostingsConfirmContext): string {
+  switch (action) {
+    case 'open':
+      return `Open ${postings(n)} in new tabs?${ctx.finishesOnClose ? ' Closing a tab marks its posting done.' : ''}`;
+    case 'done':
+      return `Mark ${postings(n)} done?`;
+    case 'remove':
+      return `Remove ${postings(n)} from the queue?${
+        ctx.syncOn ? ' Sync is on, so the other browser removes them too at the next sync.' : ''}`;
+  }
 }
 
 /** The confirm's own button. */
 export function postingsConfirmButton(action: PostingsAction): string {
-  return action === 'open' ? 'Open' : 'Mark done';
+  return { open: 'Open', done: 'Mark done', remove: 'Remove' }[action];
 }
 
 /** What one press did, beside its Undo. */
 export function postingsResultText(action: PostingsAction, n: number): string {
-  return action === 'open' ? `Opened ${postings(n)}` : `Marked ${postings(n)} done`;
+  switch (action) {
+    case 'open': return `Opened ${postings(n)}`;
+    case 'done': return `Marked ${postings(n)} done`;
+    case 'remove': return `Removed ${postings(n)}`;
+  }
 }
 
 /** What the Undo took back. */
 export function postingsUndoneText(action: PostingsAction, n: number): string {
-  if (action === 'open') return n === 1 ? 'Closed that tab' : `Closed those ${n} tabs`;
-  return n === 1 ? 'Set that posting back to New' : `Set those ${n} postings back to New`;
+  switch (action) {
+    case 'open': return n === 1 ? 'Closed that tab' : `Closed those ${n} tabs`;
+    case 'done': return n === 1 ? 'Set that posting back to New' : `Set those ${n} postings back to New`;
+    case 'remove': return n === 1 ? 'Put that posting back' : `Put those ${n} postings back`;
+  }
 }
 
-/** Clean up's count above the preview: what matches, and what is ticked when not all of it. */
-export function cleanupSummary(matched: number, ticked: number): string {
-  if (matched === 0) return 'Nothing matches';
-  const head = `${matched} posting${matched === 1 ? ' matches' : 's match'}`;
-  return ticked === matched ? head : `${head} · ${ticked} ticked`;
+/**
+ * The words beside the bar's tick box — the list's count, and how much of it an
+ * action would take: "16 postings, all ticked", "15 of 16 ticked".
+ */
+export function postingsSummary(shown: number, ticked: number): string {
+  if (shown === 0) return 'No postings';
+  if (ticked === shown) return shown === 1 ? '1 posting, ticked' : `${postings(shown)}, all ticked`;
+  return `${ticked || 'None'} of ${shown} ticked`;
 }
 
-/** The Postings list's count above it: every posting, or what the filters pick out. */
-export function postingsSummary(shown: number, filtered: boolean): string {
-  if (!filtered) return `${shown} posting${shown === 1 ? '' : 's'}`;
-  return cleanupSummary(shown, shown);
-}
-
-/** The chips under Clean up's Added dates. */
-export const CLEANUP_PRESET_LABELS: Record<CleanupPreset, string> = {
+/** The chips under the Postings filters' Added dates. */
+export const ADDED_PRESET_LABELS: Record<AddedPreset, string> = {
   today: 'Today',
   week: 'Last 7 days',
   month: 'Last 30 days',
@@ -330,7 +350,7 @@ export const CLEANUP_PRESET_LABELS: Record<CleanupPreset, string> = {
 };
 
 /**
- * Clean up's Added range in words, under the date boxes: `from` is the first
+ * The Added range in words, under the date boxes: `from` is the first
  * day's start, `before` the start of the day after the last (either may be open).
  * Empty with neither set — every posting, nothing to say.
  */

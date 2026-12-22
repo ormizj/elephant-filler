@@ -490,7 +490,7 @@ export async function stopSession(): Promise<SessionState> {
  * closes nothing the session owns.
  */
 export async function skipUrl(url: string, senderTabId?: number): Promise<SessionState> {
-  // A posting removed while its tab was open (Options → Queue → Clean up) stays
+  // A posting removed while its tab was open (Options → Queue → Postings) stays
   // removed: Skip still closes the tab and moves on, but logging `done` after
   // the tombstone would bring it back. A page the database has never seen joins
   // the running batch, rather than making a batch of one.

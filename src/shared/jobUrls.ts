@@ -76,7 +76,7 @@ function newId(): string {
  * A `new` event at `at`, in `batch`. The batch is written only when it is not the
  * event's own moment: a batch's id is the time of its first add, so the add that
  * starts one says it by its time alone, and every log an older build wrote reads the
- * same way — each add its own batch, which is what Clean up called a batch before.
+ * same way — each add its own batch.
  */
 function addEvent(at: number, batch: number = at): JobStatusEvent {
   return batch === at ? { status: 'new', at } : { status: 'new', at, batch };
@@ -229,8 +229,8 @@ function latestAdd(entry: JobUrlEntry): JobStatusEvent | undefined {
 /**
  * The batch a posting is in: the batch its latest add joined, else that add's own
  * time (it started one). A batch's id is the time of its first add, so an add
- * logged by an older build — no `batch` on it — is a batch of its own, exactly as
- * Clean up counted batches before. The Undo of a removal is passed over, so a
+ * logged by an older build — no `batch` on it — is a batch of its own.
+ * The Undo of a removal is passed over, so a
  * restored posting stays in its batch; setting one back to New keeps it there too
  * (`applyStatus`).
  */
@@ -338,7 +338,7 @@ export function deleteUrl(
 }
 
 /**
- * Tombstone many postings in one pass, all at one time — Clean up's Remove. One
+ * Tombstone many postings in one pass, all at one time — the Postings list's Remove. One
  * read and one write of the list, rather than a whole-list map per link: the background writes the same list as queue tabs close, and the shorter
  * the read-modify-write, the smaller the window for either side to lose the other's.
  */

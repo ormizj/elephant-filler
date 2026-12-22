@@ -392,7 +392,7 @@ describe('design system — the Options page keeps one rhythm', () => {
 
   it('retires the old layout classes', () => {
     const doc = new DOMParser().parseFromString(optionsHtml, 'text/html');
-    for (const gone of ['row', 'grid', 'fld', 'hint-tail', 'setrow-value', 'cleanup-grid']) {
+    for (const gone of ['row', 'grid', 'fld', 'hint-tail', 'setrow-value', 'cleanup-grid', 'cleanup-list', 'cleanup-v']) {
       expect(doc.querySelectorAll(`.${gone}`).length, `.${gone} in options.html`).toBe(0);
       expect(optionsCss, `.${gone} in options.css`).not.toMatch(new RegExp(`\\.${gone}(?![\\w-])`));
     }

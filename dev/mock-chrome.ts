@@ -54,18 +54,18 @@ const FRESH = new URLSearchParams(location.search).get('state') === 'fresh';
  */
 const LONG = ['questions-long', 'answers-long'].includes(new URLSearchParams(location.search).get('state') ?? '');
 /**
- * States that act on the store as they load — Clean up types a filter and presses
- * Remove — start from the full seed every time, or the second load would find the
+ * States that act on the store as they load — `postings-removed` presses Remove —
+ * start from the full seed every time, or the second load would find the
  * first one's postings already gone.
  */
 const STATE = new URLSearchParams(location.search).get('state') ?? '';
 /**
- * Postings → Open all new past ten (`postings-confirm`, `postings-result`): the seed
+ * Postings → Open past ten (`postings-confirm`, `postings-result`): the seed
  * waits on five, so these add eight more to its newest batch — from a fresh seed
  * every load, since `postings-result` acts on the store.
  */
 const MANY_WAITING = ['postings-confirm', 'postings-result'].includes(STATE);
-const RESEED = ['cleanup', 'cleanup-removed'].includes(STATE) || MANY_WAITING;
+const RESEED = STATE === 'postings-removed' || MANY_WAITING;
 
 /** Seed realistic data on first run so the UI isn't empty. */
 function seedIfEmpty(): void {
@@ -199,13 +199,13 @@ const BATCH_NEW = Math.max(new Date().setHours(0, 1, 0, 0), Date.now() - 3 * HOU
 
 /**
  * Sixteen postings in four batches — what Start, Add to and the Batch lists of
- * Postings and Clean up name:
- * - six days ago: five, all done — Stale (its filter, its tile, Clean up's Stale);
+ * Postings names:
+ * - six days ago: five, all done — Stale (its filter, its tile);
  * - yesterday, the batch the latest queue ran: four done, three waiting — two
  *   of them added later into the same batch (Add to);
  * - ten hours ago: two, both done — Finished, not Stale (newer than the run);
  * - three hours ago: two waiting.
- * Every fourth is a LinkedIn link, for Clean up's site chips and "Link has".
+ * Every fourth is a LinkedIn link, for the site chips and "Link has".
  */
 function seedJobUrls(): JobUrlEntry[] {
   const hosts = ['boards.example', 'jobs.acme.test', 'careers.widget.dev', 'www.linkedin.com'];

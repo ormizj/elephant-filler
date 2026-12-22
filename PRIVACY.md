@@ -1,6 +1,6 @@
 # Privacy policy — Chromium Filler
 
-Last updated: 3 November 2026
+Last updated: 22 December 2026
 
 Chromium Filler is a browser extension that fills in job application forms. It
 has no server, no account, and no analytics. Everything it knows is stored on the
@@ -15,23 +15,21 @@ All of the following is kept in `chrome.storage.local` on your own machine:
   of your own you add (for example years of experience or notice period).
 - **Your documents** — the CV and cover letter you upload, stored as files so
   they can be attached to a site's file input during a fill.
-- **What it has learned** — when you answer a form question it did not recognise
-  with one of your saved details, it keeps that question's wording (and, where
-  needed, the name of the form section it was in, or the site it was on) together
-  with which of your fields answers it. The lesson stores which field, not what you
-  typed: your answer is already in your profile.
-- **Answers you've typed** — short, one-line answers you type into forms that none
-  of your saved details hold (a job title, a notice period), each with how often you
-  gave it and up to five of the questions it answered. They are kept so Options →
-  Profile can suggest saving them, and are never filled anywhere until you do.
-  Nothing typed into a large text box or a rich-text editor (a cover letter, an
-  email, a chat message) is ever kept, and neither is anything typed into a form the
-  extension leaves alone (below). This record stays on this browser — it is never
-  synced — and the "Remember answers you type" setting turns it off.
-- **Your job queue** — the URLs of postings you have imported or opened, each
+- **The answers it remembers** — when you answer a question on a form the extension
+  recognised, it keeps your answer for that question: a link to one of your saved
+  details if it is one, or else the answer itself, word for word. That covers short
+  answers, longer text, choices from a list and tick boxes, whatever the question was
+  about. With it goes what it needs to recognise the question again: its wording and,
+  where needed, the box's name, its section, its options or the site, plus the site
+  you first answered it on. Your edits to a saved cover letter or additional
+  information are not kept, and neither is anything typed on a page where it
+  recognised nothing or into a form it leaves alone (below). The pill names what it
+  just remembered, with an Undo.
+- **Your job queue** — the URLs of postings you have added, each
   with a timestamped history of its status (new or done).
 - **Your settings**, and — only if you set up sync — the Google OAuth client ID
-  and secret you created in your own Google Cloud project.
+  and secret you created in your own Google Cloud project, the sign-in tokens Google
+  returns for it, and the email address of the connected account.
 
 None of this is transmitted to the author of this extension, and none of it is
 transmitted to any third party, with the two exceptions below.
@@ -50,17 +48,17 @@ its own, and the author has no access to your Google account or to anything you
 sync.
 
 When enabled, sync keeps your browsers the same by writing your extension data —
-your job queue, your profile and your own fields, what it has learned, your CV and
-cover letter, and your settings — to a hidden per-application folder in your own
-Google Drive, using the `drive.appdata` scope. That scope gives the extension no
-visibility of any other file in your Drive. **The answers you've typed, the OAuth
-client and its sign-in tokens are never synced**, and neither are three settings
-that belong to one browser: the on/off switch, the "Sync this browser" and "Sync
-automatically" switches and where the review card sits. Options → Sync lists exactly
-what syncs and what stays. Sync runs when you press "Sync now", once at browser
-startup, and — with "Sync automatically" on (the default) — a few seconds after
-anything that syncs changes on this browser, and when you open Options. Never on a
-timer.
+your job queue, your details, the answers it remembers and the questions they fill,
+your CV and cover letter, and your settings — to a hidden per-application folder in
+your own Google Drive, using the `drive.appdata` scope. That scope gives the extension
+no visibility of any other file in your Drive. It also asks Google for the account's
+email address, to show you which account is connected. **The OAuth client and its
+sign-in tokens are never synced**, and neither are the settings that belong to one
+browser: the on/off switch, the "Sync this browser" and "Sync automatically" switches,
+and where the pill and the review card sit. Options → Sync lists exactly what syncs
+and what stays. Sync runs when you press "Sync now", once at browser startup, and —
+with "Sync automatically" on (the default) — a few seconds after anything that syncs
+changes on this browser, and when you open Options. Never on a timer.
 
 ## Reading web pages
 
@@ -75,9 +73,10 @@ form inputs, their labels and the questions written beside them, and fills the
 ones it recognises from your own saved details, unless you have switched it off
 (the switch in the toolbar popup or on its card). When you finish typing an answer
 into one of those inputs, it reads the answer back to learn from it, as described
-above. It never fills or reads a form containing a password field (logins and
-sign-ups), a search box, payment card fields or one-time codes, and it never
-submits anything. Nothing it reads on a page is sent anywhere.
+above. It never fills or learns from login and sign-up forms, search boxes, payment
+card fields or one-time codes, and it never submits anything. Nothing it reads on a
+page is sent to the author or to any third party; what it remembers leaves your device
+only through your own sync, if you set it up.
 
 It does not read your browsing history and does not monitor your activity.
 
@@ -90,13 +89,16 @@ tracking of any kind. The author receives nothing.
 
 Everything is on your device and yours to remove:
 
-- Options → Profile clears your details and removes your CV and cover letter.
-- Options → Queue removes individual postings or the whole list. Options → Sync
-  exports a backup file of everything first if you want a copy.
-- Options → Profile → What it has learned forgets anything it learned.
-- Options → Profile → Answers you've typed dismisses any of them, and Options →
-  Settings → "Remember answers you type" stops keeping them.
-- Options → Settings → "Learn from what you type" stops it learning anything new.
+- Options → Profile holds your details, your CV and cover letter, and every answer it
+  remembers; any of them can be changed or removed there.
+- Options → Questions lists the questions it fills with your details and the ones it
+  leaves to you, and any of them can be removed.
+- Options → Queue → Postings removes one posting or many. Options → Sync exports a
+  backup file of everything first if you want a copy.
+- Options → Settings → "Remember what you answer" stops it remembering anything new,
+  and "Remember tick boxes" does the same for tick boxes alone.
+- If you sync, a removal is recorded so your other browser removes the item too; that
+  record is dropped after 90 days.
 - Uninstalling the extension deletes all of its local storage.
 - If you enabled sync, the synced copy lives in your own Google Drive; revoke the
   extension's access in your Google Account settings and delete the app folder

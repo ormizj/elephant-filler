@@ -25,13 +25,19 @@ site's own submit button.
   never throws the report away. On a phone it is a full-width bottom sheet.
 - **Learns from what you type** — there is nothing to teach. See
   [How it learns](#how-it-learns).
-- **Your own fields.** Beyond the seventeen built-ins (name, email, phone, links,
-  CV, cover letter, …) you can add fields of your own — "Years of experience",
-  "Visa sponsorship" — each with the wordings sites use for it, and give the
-  built-ins extra wordings too.
+- **You can choose what fills a box.** Click into a box on a form and a small chip
+  appears beside it: pick one of your details or answers, and the choice is
+  remembered on every site that asks the same question.
+- **Your own answers.** Beyond the built-in details (name, email, phone, address,
+  links, CV, cover letter, …) you can add answers of your own — "Years of
+  experience", "Visa sponsorship" — each with the wordings sites use for it, and give
+  the built-ins extra wordings too.
+- **Awkward forms.** Phone numbers split into a country code, a prefix and the rest;
+  drop-downs the site drew itself; names in two scripts; upload boxes that re-draw
+  themselves, which get your CV once and not over and over.
 - **A queue, not sixty tabs.** Paste a messy block of text; every URL is extracted,
-  normalised and de-duplicated. A session keeps a fixed number of job tabs open and
-  opens the next posting when you close or skip one. See
+  normalised and de-duplicated. A queue keeps a fixed number of job tabs open and
+  opens the next posting when you close one or press **Next →**. See
   [Working through a batch](#working-through-a-batch-queue-sessions).
 - **Optional sync** of everything between two browsers, through a hidden app
   folder in your own Google Drive. See [Sync](#sync-optional).
@@ -42,26 +48,33 @@ site's own submit button.
 
 ## How it learns
 
-When you **commit** an answer — you leave a box whose value you changed — the
-extension reads it back and asks which of your saved details would have produced it:
+When you **commit** an answer — you leave a box whose value you changed — one rule
+applies: **next time, the same question gets what you left in it**, on every site.
 
-- **Exactly one of them** → it learns that question, and fills it from then on, on
-  every site. Your email typed into "Preferred contact" means that question asks
-  for your email.
-- **Several of them** → nothing; it fails closed.
-- **None of them** → it is counted under Options → Profile → **Answers you've
-  typed**, as a suggestion to save (as a built-in, one of your own fields, or a new
-  field named after the question). It is never filled anywhere until you save it.
-  Only short, one-line answers are counted — never anything from a text area or a
-  rich-text editor — and the count stays on this browser.
-- **You replaced or emptied something it filled** → it stops filling that question.
+- **Your answer is one of your details** → the question is linked to it. Your email
+  typed into "Preferred contact" means that question asks for your email.
+- **It is something new** → it is kept as an answer of its own, for that question:
+  "1 month" for "Notice period", "Yes" for "Are you over 18?". It follows the next
+  answer you give there.
+- **You had left that detail empty** → it takes your first answer. A detail you have
+  saved is never changed from a page: typing over it gives that question its own answer.
+- **You emptied a box it filled** → it stops filling that question.
+- **Tick boxes** are remembered for their own exact question only, so one "Yes" never
+  ticks another box. A group of boxes is kept as one answer.
+- **Paragraphs** are remembered too, except your edits to a cover letter or additional
+  information it filled: that is the letter tailored for one employer.
+
+Nothing is learned on a page where nothing was recognised, or in a form the extension
+leaves alone. The pill names each thing it remembers, with an **Undo** beside it.
 
 A lesson names **exactly one input**: "Name" under "Reference 1" is never
 confused with "Name" under "Reference 2". A lesson that would match two inputs on a
 page fills neither — a wrong value in an employer's form is worse than a blank one.
-Tick boxes and answers too common to learn from ("Yes", "3") are never learned.
-Everything it learned is under Options → Profile → **What it has learned**, where
-any of it can be forgotten. Both behaviours have a switch in Settings.
+
+The answers it keeps are under Options → **Profile** → Answers. The questions it links to
+your details, and the ones it leaves to you, are under Options → **Questions**. Any of
+them can be changed or removed. "Remember what you answer" and "Remember tick boxes" in
+Settings turn it off.
 
 ## Develop / build
 
@@ -86,7 +99,7 @@ npm run screenshots # regenerate the store screenshots from the built extension
 npm run build && npm run test:e2e
 ```
 
-The E2E suite (`e2e/extension.spec.ts`) is the confidence signal: 39 specs run the
+The E2E suite (`e2e/extension.spec.ts`) is the confidence signal: it runs the
 whole pipeline (detect → classify → fill → CV → learn) against the fixture pages —
 including an embedded cross-origin form and a login page it must leave alone —
 plus the queue session, popup and options. If it's green, real boards should
@@ -177,7 +190,7 @@ This renders every surface side by side in a normal browser tab — at both a
 **390px phone width** and desktop — driven by a **mocked** `chrome.*` API
 (`dev/mock-chrome.ts`) whose storage is backed by `localStorage`, whose content
 script is faked so the popup's Fill / Reset buttons visibly change state, and
-which simulates a queue session so the Start/Stop controls do something. Instant
+which simulates a queue so the Start and Stop controls do something. Instant
 Vite HMR, no extension install.
 
 `dev/frame.html` opens one surface on its own, and its query parameters are how
@@ -186,14 +199,14 @@ reachable on a real page only by typing into it:
 
 | Parameter | What it picks |
 | --- | --- |
-| `page` | the surface: `popup`, `options`, `modal` (the review card over a fake posting), `chip` (the queue chip beside the folded pill) |
-| `state` | for `modal`: `long`, `flush`, `failed-fill`, `learned`, `appeared-later`, `already-done`, `nothing`, `empty`, `bare`, `pill-only`, and the pill's `watching`, `just-learned`, `paused`. For `options`: `profile`, `custom-fields`, `wordings`, `learned`, `typed`, `sync`, `sync-guide`, `fresh` (an empty store). For `popup`: `fresh` |
-| `queue=1` | makes the card a queue tab (`session=1` works too) |
-| `open=1` | with `page=chip`, expands the card (on a phone the chip then hides) |
+| `page` | the surface: `popup`, `options`, `modal` (the review card over a fake posting), `bind` (the field chip and its menu) |
+| `state` | which rendering of it, e.g. `learned`, `already-done` or `pill-only` for `modal`; `answers`, `wont-fill`, `postings` or `fresh` (an empty store) for `options`; `open` or `search` for `bind` |
+| `queue` | `queue=1` makes the card a queue tab; `queue=running` runs a queue in the popup or Options |
+| `sync` | an account connected in that state: `synced`, `running`, `failed`, `expired`, `mismatch`, `never` |
 
 **`dev/index.html` links every one of them**, grouped by surface — use that list
 rather than assembling URLs by hand, and add a link there whenever a surface gains
-a distinct rendering. The mock's seed is versioned (`full-v5`): bump it whenever
+a distinct rendering. The mock's seed is versioned (in `dev/mock-chrome.ts`): bump it whenever
 its shape changes, or a browser that ran the harness before keeps the old store.
 
 The harness index also embeds the fixture scenario index, so that panel stays
@@ -243,15 +256,23 @@ Filling:
 - **quick-board.html** — `?job=plain` is a plain posting; `?job=uploads` asks for
   the cover letter as a second file input, which must not be given the CV.
 - **ats-form.html** — an employer form on another origin.
+- **upload-widget.html**, **upload-late.html**, **upload-strict.html** — upload boxes
+  that re-draw themselves, are not ready when shown, or check the file's type.
+- **phone-code.html**, **phone-prefix.html**, **phone-us.html** — a phone number asked
+  for in parts.
+- **dropdowns.html**, **styled-controls.html** — lists the site drew itself, restyled
+  radios and a web component.
+- **latin-names.html** — the name in English and in Hebrew.
+- **long-form.html** — a form past the fold: every box is filled and the page stays put.
 - **embedded.html** — a careers page that embeds the ATS form in an iframe from
   another origin; the subframe fills, and its rows appear on the top frame's card.
 
 Learning:
 
-- **questions.html** — questions outside the built-in fields. Your own fields
-  answer the years and the visa radio; typing your first name into "Preferred
-  name" learns it for every site; replacing "Name" under Reference 1 stops filling
-  it there only.
+- **questions.html** — questions outside the built-in fields. Your own answers fill
+  the years and the visa radio; typing your first name into "Preferred name", or
+  "1 month" into "Notice period", is remembered for every site; an answer under
+  Reference 1 never reaches Reference 2.
 
 Left alone:
 
@@ -263,49 +284,52 @@ real session against the fixtures.
 
 ## Working through a batch (queue sessions)
 
-Paste the links into Options → Queue → **Add to the queue** (one press adds every
-link in the text, then a dialog says how many — with **Undo**). The postings list
-below it shows the newest ten first.
+Paste the links into Options → Queue → **Add to the queue**. One press adds every link in
+the text, and a line beside the button says how many, with an **Undo**. The links you add
+in one day make a **batch**, or pick an earlier batch in *Add to*.
 
 Import 60 links and opening them all at once helps nobody — it is 60 tabs, 60
-forms filling simultaneously, and no way to tell where you got to. A **session**
-is a sliding window instead:
+forms filling simultaneously, and no way to tell where you got to. A **queue**
+is a sliding window over one batch instead:
 
-1. Options → **Queue** → set *Tabs at once* (default 2; 1–2 on a phone) → **Start
-   session**. That many postings open in the background, staggered rather than in
-   one burst.
-2. Each tab fills itself as usual, and carries a **Queue · n/total** chip so you
-   know which tabs are the queue's. The count is *this* queue's: postings finished
-   since it started, out of those plus what is still waiting — yesterday's
-   finished queue is not in today's total. If the extension was switched off,
-   starting the queue switches it on, and it goes back off once the queue is over
-   ("Turn on for the queue", on by default). You review, submit on the site yourself, and
-   close the tab — or press **Skip → next** on the card.
+1. Options → **Queue** → pick the batch, set *Tabs at once* (default 2; 1–2 on a phone)
+   → **Start queue**. That many postings open in the background, staggered rather than
+   in one burst.
+2. Each tab fills itself as usual, and its pill carries the queue too — "5 filled ·
+   Queue 9/60" — so you know which tabs are the queue's. The count is the batch's. If the
+   extension was switched off, starting the queue switches it on, and it goes back off
+   once the queue is over. You review, submit on the site yourself, and close the tab —
+   or press **Next →** on the pill or the card.
 3. Either one marks the posting **done**, the slot frees, and **the next waiting
-   posting opens**. The window stays full until the queue drains.
+   posting opens**. The window stays full until the batch is finished; "Carry on to the
+   next batch" in Settings keeps it going.
 
 A posting is `new` or `done`, nothing else: the extension never submits, so it
 cannot tell applied from skipped, and `done` is only ever your word — closing a
-queue tab, Skip, or the posting's own control in Options → Queue. No timer or
-heuristic marks anything. A tab opened *from* a queue tab (the employer's form
-behind "Apply on company website") gets the chip too, but closing it finishes
-nothing.
+queue tab, Next →, or the posting's own control in Options → Queue → Postings. No timer
+or heuristic marks anything. A tab opened *from* a queue tab (the employer's form
+behind "Apply on company website") carries the queue on its pill too, but closing it
+finishes nothing.
 
-Progress shows in the options Queue tab, in the popup, and on the card itself.
-**Stop session** stops refilling but deliberately leaves open tabs alone — you are
-probably mid-application in one. The session survives a browser restart; open
-tabs do not, so it simply refills when you start it again.
+Progress shows in the options Queue tab, in the popup, and on the posting itself.
+**Stop queue** closes the tabs the queue opened and marks none of them done; an
+employer's form you opened from one stays open. Start the same batch again and it carries
+on where it was.
+
+**Postings** lists every link, narrowed by status, words in the link, date or batch. Tick
+the ones you want, then open them in tabs, mark them done or remove them, each with an
+Undo.
 
 Only `http(s)` links are ever handed to the browser. An `intent://` link is opened
 at its `browser_fallback_url`, and one that can only open a phone app is not
-opened at all ("Keep queued links in the browser", on by default).
+opened at all.
 
 ## Sync (optional)
 
 Two browser profiles, one state: the job list, your details and the extra wordings,
-your own fields, what it has learned, your CV and cover letter, and your settings.
-A few things stay on each browser: the on/off switch, the "Sync this browser"
-switch, where the card sits, the answers you've typed, and the OAuth client and its
+your answers and the questions they fill, your CV and cover letter, and your settings.
+A few things stay on each browser: the on/off switch, the "Sync this browser" and "Sync
+automatically" switches, where the card and the pill sit, and the OAuth client and its
 tokens. Options → **Sync** lists both sides under "What syncs".
 
 Both sides write with nobody arbitrating, so the merge is commutative, associative
@@ -314,8 +338,9 @@ per profile field, custom field, lesson, setting and document — and the more r
 change to each unit wins, so two devices editing different fields both keep their
 edit. A posting's status history is set-unioned and its status derived from it, so
 a correction is just a later event. Deleting is a tombstone rather than a splice,
-because a union can only grow. The first merge asks before combining, because
-connecting the wrong account would fold a stranger's profile into yours.
+because a union can only grow. If the two sides hold different profile emails, nothing is
+combined until you press **Combine anyway**, because connecting the wrong account would
+fold a stranger's profile into yours.
 
 Setting it up — step by step in Help → **Setting up sync**:
 
@@ -328,7 +353,8 @@ Setting it up — step by step in Help → **Setting up sync**:
 3. **Connect**, and pick the *same Google account* in both browsers. Sign-in goes
    through `launchWebAuthFlow`, not `getAuthToken`, precisely so the account is
    yours to choose rather than whatever the browser profile is signed into.
-4. Switch **Sync this browser** on.
+4. Press **Sync now**. After that it keeps itself in step ("Sync automatically", on by
+   default).
 
 Everything lives as one `jobs.json` in Drive's hidden `appDataFolder`
 (`drive.appdata` scope only), and every write is a compare-and-swap. Syncing runs
@@ -355,7 +381,7 @@ Mobile is the priority target, so every surface is touch-first: a 44px minimum
 for every control, the review card becomes a full-width bottom sheet under 640px,
 and status is shown by an icon shape as well as colour. Because reaching the
 toolbar popup costs two or three taps through the browser menu, the card carries
-the on/off switch and the queue's **Skip → next** too.
+the on/off switch, and a queue tab's pill carries **Next →**.
 
 ## Architecture
 
@@ -363,27 +389,28 @@ the on/off switch and the queue's **Skip → next** too.
 settings, asks whether the queue opened this tab, starts the engine);
 `fillEngine.ts` (sweep, classify, fill, watch the page change, hear committed
 answers); `fieldDetect.ts` (what is a candidate, and what never is); `fill.ts`;
-`answer.ts` (reading an answer back); `fieldTags.ts` and `queueChip.ts` (the marks
-drawn on the host page); and the review card, `modal/modal.ts`, on the shell in
+`dropdown.ts` (lists the site drew itself); `answer.ts` (reading an answer back);
+`fieldTags.ts` and `bindChip.ts` (the name chips and the field chip on the host page); and
+the review card, `modal/modal.ts`, on the shell in
 `sheet.ts`. Every frame fills and learns; only the top frame draws.
 
 `src/shared` — pure, unit-tested logic: `questionText.ts` (what an input asks),
 `inputSignature.ts` and `lessons.ts` (exact-match lessons), `learning.ts` (what an
-answer teaches), `typedAnswers.ts`, `profileFields.ts` (built-in and custom fields
-as one catalog), `fieldKeys.ts` (the heuristics), `flowState.ts`, `queue.ts`,
-`jobUrls.ts`, `urlImport.ts`, and the sync model (`syncUnits.ts`, `syncState.ts`).
+answer teaches), `binding.ts` (the field chip's menu), `profileFields.ts` (built-in and custom fields
+as one catalog), `fieldKeys.ts` (the heuristics), `phoneParts.ts`, `countries.ts`,
+`nameScript.ts`, `flowState.ts`, `queue.ts`, `batches.ts`, `postingsFilter.ts`, `jobUrls.ts`, `urlImport.ts`, and the sync model (`syncUnits.ts`, `syncState.ts`).
 `help.ts` and `labels.ts` are the only place the extension's explanations and its
 button verbs are written.
 
 `src/background` — the service worker (routing messages, forwarding subframe
-reports to the top frame), `session.ts` (queue sessions), and `googleAuth.ts` /
-`drive.ts` / `sync.ts` (Drive sync).
+reports to the top frame), `session.ts` (queue sessions), `tabGroup.ts`, and
+`googleAuth.ts` / `drive.ts` / `sync.ts` / `autoSync.ts` (Drive sync).
 
 `src/ui` — the design tokens and component primitives every surface shares (one
 copy, used by both the light-DOM pages and the shadow roots), with
 `designSystem.test.ts` failing the build on a hardcoded colour, an undeclared
 token or a status missing its colour, icon or word. `src/popup`, `src/options` —
-the toolbar popup and the five options tabs (Queue · Profile · Settings · Sync ·
-Help).
+the toolbar popup and the six options tabs (Queue · Profile · Questions · Settings ·
+Sync · Help).
 
 `CLAUDE.md` is the detailed design record: every rule above, and why.

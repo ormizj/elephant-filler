@@ -25,7 +25,8 @@ extension already asks for `<all_urls>`. The reviewer gets the code as authored.
 
 The title ("Elephant Filler: Job Applications") and the short summary under it come from
 the package (`name` and `description` in `manifest.config.ts`), so they change only with
-an upload. The store icon is uploaded by hand: `public/icons/icon-128.png`.
+an upload. The store icon is uploaded by hand: `store-icon-128.png`
+in this folder, a copy of `public/icons/icon-128.png`.
 
 ---
 
@@ -108,6 +109,11 @@ In this folder, in listing order. Remove the old ones first.
 5. `screenshot-5-answers.png` — the answers it keeps, in Options
 
 `screenshot-6-queue-options.png` (the queue in Options) is a spare.
+
+### Additional fields
+
+- **Homepage URL:** https://github.com/ormizj/elephant-filler
+- **Support URL:** https://github.com/ormizj/elephant-filler/issues
 
 ### Promo tiles
 

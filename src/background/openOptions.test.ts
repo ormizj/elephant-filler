@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openTabs, resetChromeMock } from '../../test/setup';
 import { MSG } from '../shared/messages';
-import { getSettings, saveSettings } from '../shared/storage';
 import { openOptions } from './openOptions';
 
 const OPTIONS = 'chrome-extension://test/src/options/options.html';
@@ -71,14 +70,5 @@ describe('openOptions — the page opens in the tab group it was asked for from'
     (chrome.tabs.group as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('dragging'));
     await openOptions({ type: MSG.OPEN_OPTIONS, hash: 'profile' }, from);
     expect(optionsTabs()).toMatchObject([{ groupId: -1 }]);
-  });
-
-  it('with the setting off, as before', async () => {
-    await saveSettings({ ...(await getSettings()), openInSameGroup: false });
-    const from = await tab({ groupId: 7 });
-    await openOptions({ type: MSG.OPEN_OPTIONS, hash: 'profile' }, from);
-    expect(optionsTabs()).toMatchObject([{ groupId: -1 }]);
-    await openOptions({ type: MSG.OPEN_OPTIONS }, from);
-    expect(chrome.runtime.openOptionsPage).toHaveBeenCalled();
   });
 });

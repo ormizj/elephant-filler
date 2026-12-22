@@ -19,7 +19,7 @@
  *
  * A tick box is kept for its own question, never linked: one "Yes" would otherwise
  * tick every consent box (`learnTickBoxes`). A group of tick boxes keeps the boxes
- * ticked, one per line. A long answer is kept too (`learnLongAnswers`) — except an
+ * ticked, one per line. A long answer is kept too — except an
  * edit of our fill of a saved long detail, which is tailoring that letter for one
  * employer. Never kept, beyond linking a value the user already keeps: anything typed
  * on a page where nothing was recognised (not a form).
@@ -29,7 +29,7 @@
 
 import type { CustomFieldKind, FieldId, InputKind, MatchConfidence, MatchSource, Settings } from './types';
 
-/** Longer than this is prose: kept only as a long answer (`learnLongAnswers`). */
+/** Longer than this is prose: kept only as a long answer. */
 export const MAX_REMEMBERED_LENGTH = 120;
 /** Longer than this is not an answer to keep at all. */
 export const MAX_LONG_ANSWER = 10_000;
@@ -53,13 +53,11 @@ export interface LearningPolicy {
   on: boolean;
   /** Tick boxes too, lone ones and groups — each for its own question. */
   tickBoxes: boolean;
-  /** Text areas, rich text and long answers too. */
-  longAnswers: boolean;
 }
 
 /** The one place the learning settings are read. */
 export function learningPolicy(settings: Settings): LearningPolicy {
-  return { on: settings.learnFromTyping, tickBoxes: settings.learnTickBoxes, longAnswers: settings.learnLongAnswers };
+  return { on: settings.learnFromTyping, tickBoxes: settings.learnTickBoxes };
 }
 
 export interface LearnInput {
@@ -216,7 +214,7 @@ export function decideLearning(input: LearnInput, policy: LearningPolicy): Decis
     return overrides ? { create, narrow: true } : { create };
   }
   if (isLong(kind, value)) {
-    if (!policy.longAnswers || value.length > MAX_LONG_ANSWER) return {};
+    if (value.length > MAX_LONG_ANSWER) return {};
     if (before.field && before.learnedField) return { update: before.field };
     // Our cover letter, edited: the letter tailored for this employer, not a new answer.
     if (before.filled && before.longDetail) return {};

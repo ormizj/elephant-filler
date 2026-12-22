@@ -129,15 +129,6 @@ describe('FillEngine — the page stays where the user left it', () => {
     expect($('fn').value).toBe('Ada');
     expect(scrollTo).toHaveBeenCalledWith({ left: 0, top: 0, behavior: 'instant' });
   });
-
-  it('leaves the scroll to the site with holdScrollWhileFilling off', () => {
-    scrollingSite();
-    const scrollTo = vi.fn();
-    window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
-    engine({ holdScroll: () => false }).sweep();
-    expect($('fn').value).toBe('Ada');
-    expect(scrollTo).not.toHaveBeenCalled();
-  });
 });
 
 describe('FillEngine — inputs that appear later', () => {
@@ -852,16 +843,6 @@ describe('FillEngine — a dropdown the site drew', () => {
     expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ answer: 'Israel' }));
     e.stop();
   });
-
-  it('is left alone with the setting off', async () => {
-    profile = { ...profile, values: { ...profile.values, country: 'Israel' } };
-    const b = countryButton();
-    const e = engine({ dropdowns: () => false, dropdownWaitMs: 100 });
-    e.sweep();
-    await settled();
-    expect(b.textContent).toBe('Select…');
-    expect(e.rows.some((r) => r.question === 'Country')).toBe(false);
-  });
 });
 
 describe('FillEngine — our own UI, inside its shadow root', () => {
@@ -918,13 +899,6 @@ describe('FillEngine — a form inside a web component', () => {
     expect(fn.value).toBe('');
     e.stop();
   });
-
-  it('leaves it alone with the setting off', () => {
-    const shadow = component();
-    const e = engine({ webComponents: () => false });
-    e.sweep();
-    expect((shadow.getElementById('fn') as HTMLInputElement).value).toBe('');
-  });
 });
 
 describe('FillEngine — reset', () => {
@@ -973,15 +947,6 @@ describe('FillEngine — a phone number in parts', () => {
       <div><label for="a">Phone</label><input id="a" maxlength="3"><input id="b" maxlength="3"><input id="c" maxlength="4"></div>`;
     engine().sweep();
     expect([$('a').value, $('b').value, $('c').value]).toEqual(['555', '123', '4567']);
-  });
-
-  it('with the setting off, reads the boxes as it always did', () => {
-    profile = { ...profile, values: { phone: '+1 (555) 123-4567' } };
-    document.body.innerHTML = `
-      <div><label for="a">Phone</label><input id="a" maxlength="3"><input id="b" maxlength="3"><input id="c" maxlength="4"></div>`;
-    engine({ splitPhones: () => false }).sweep();
-    // The whole number does not fit a three-character box, so it is not cut to fit.
-    expect([$('a').value, $('b').value, $('c').value]).toEqual(['', '', '']);
   });
 });
 

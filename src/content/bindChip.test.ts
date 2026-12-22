@@ -161,9 +161,7 @@ describe('BindChip', () => {
     const controls = [...shadow.querySelectorAll<HTMLInputElement>('input, select, textarea')];
     expect(controls.map((c) => [c.type, c.form])).toEqual([['search', null]]);
     expect(items(shadow).every((b) => b.type === 'button')).toBe(true);
-    for (const deep of [false, true]) {
-      expect(collectCandidates(document, { visible: isDisplayed, deep }).map((c) => c.el.id)).toEqual(['p', 'other']);
-    }
+    expect(collectCandidates(document, { visible: isDisplayed }).map((c) => c.el.id)).toEqual(['p', 'other']);
 
     // Only what came from inside: closing the menu puts the focus back in the page's box,
     // and that focus is the page's own.

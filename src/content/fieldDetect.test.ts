@@ -20,12 +20,11 @@ const EMPTY: Profile = { values: {}, keywords: {}, customFields: [] };
 /** Everything on the page, classified at once — the engine's first sweep. */
 function run(
   root: ParentNode,
-  opts: { profile?: Profile; lessons?: Lesson[]; host?: string; splitPhones?: boolean; latinNames?: boolean } = {},
+  opts: { profile?: Profile; lessons?: Lesson[]; host?: string } = {},
 ): Classified[] {
   const all = collectCandidates(root, { visible: isDisplayed });
   return classify(all, all, {
-    profile: opts.profile ?? EMPTY, lessons: opts.lessons ?? [], host: opts.host ?? 'a.test', splitPhones: opts.splitPhones,
-    latinNames: opts.latinNames,
+    profile: opts.profile ?? EMPTY, lessons: opts.lessons ?? [], host: opts.host ?? 'a.test',
   });
 }
 
@@ -65,7 +64,7 @@ describe('collectCandidates — what is ours to fill', () => {
     expect(collectCandidates(root, { visible: isDisplayed }).map((c) => c.el.id)).toEqual(['agree']);
   });
 
-  it('takes a group of tick boxes as one question, with the setting on', () => {
+  it('takes a group of tick boxes as one question, while tick boxes are learned', () => {
     const root = mount(`
       <fieldset><legend>Which languages do you speak?</legend>
         <label><input type="checkbox" name="lang" id="l1" value="en"> English</label>
@@ -135,26 +134,25 @@ describe('collectCandidates — what is ours to fill', () => {
     expect(collectCandidates(root, { visible: isDisplayed }).map((c) => c.el.id)).toEqual(['a1']);
   });
 
-  it('reads the forms inside web components, in page order, with the setting on', () => {
+  it('reads the forms inside web components, in page order', () => {
     const root = mount('<input id="before"><my-form id="host"></my-form><input id="after">');
     const shadow = document.getElementById('host')!.attachShadow({ mode: 'open' });
     shadow.innerHTML = `
       <label for="fn">First name</label><input id="fn">
       <input type="radio" name="g" id="y"><input type="radio" name="g" id="n">`;
-    expect(collectCandidates(root, { visible: isDisplayed, deep: true }).map((c) => c.el.id))
+    expect(collectCandidates(root, { visible: isDisplayed }).map((c) => c.el.id))
       .toEqual(['before', 'fn', 'y', 'after']);
     // A radio group inside the component is its own group.
-    expect(collectCandidates(root, { visible: isDisplayed, deep: true })[2].group?.map((r) => r.id)).toEqual(['y', 'n']);
-    expect(collectCandidates(root, { visible: isDisplayed }).map((c) => c.el.id)).toEqual(['before', 'after']);
+    expect(collectCandidates(root, { visible: isDisplayed })[2].group?.map((r) => r.id)).toEqual(['y', 'n']);
   });
 
   it('never reads into our own UI\'s shadow roots', () => {
     const root = mount('<div id="chromium-filler-modal-host"></div><input id="page">');
     document.getElementById('chromium-filler-modal-host')!.attachShadow({ mode: 'open' }).innerHTML = '<input id="mine">';
-    expect(collectCandidates(root, { visible: isDisplayed, deep: true }).map((c) => c.el.id)).toEqual(['page']);
+    expect(collectCandidates(root, { visible: isDisplayed }).map((c) => c.el.id)).toEqual(['page']);
   });
 
-  it('takes the dropdowns a site drew, with the setting on', () => {
+  it('takes the dropdowns a site drew', () => {
     const root = mount(`
       <span id="cl">Country</span>
       <button id="country" type="button" aria-haspopup="listbox" aria-labelledby="cl country">Select…</button>
@@ -162,14 +160,12 @@ describe('collectCandidates — what is ours to fill', () => {
       <label for="plain">City</label><input id="plain">
       <div class="select2"><select id="native"><option>A</option></select>
         <span id="s2" role="combobox" aria-haspopup="listbox">A</span></div>`);
-    const on = collectCandidates(root, { visible: isDisplayed, dropdowns: true });
+    const on = collectCandidates(root, { visible: isDisplayed });
     expect(on.map((c) => [c.el.id, c.kind, !!c.dropdown])).toEqual([
       ['country', 'listbox', false], ['loc', 'text', true], ['plain', 'text', false], ['native', 'select', false],
     ]);
     // Its own words are what it shows now, never its question.
     expect(on[0].question).toBe('Country');
-    const off = collectCandidates(root, { visible: isDisplayed });
-    expect(off.map((c) => [c.el.id, !!c.dropdown])).toEqual([['loc', false], ['plain', false], ['native', false]]);
   });
 
   it('never offers our own UI', () => {
@@ -408,7 +404,7 @@ describe('classify — the two phone numbers', () => {
 
 describe('classify — names in two scripts', () => {
   /** id -> field for every recognised row. */
-  const fields = (html: string, opts: { profile?: Profile; lessons?: Lesson[]; latinNames?: boolean } = {}) =>
+  const fields = (html: string, opts: { profile?: Profile; lessons?: Lesson[] } = {}) =>
     Object.fromEntries(run(mount(html), opts).filter((r) => r.field).map((r) => [idOf(r), r.field!]));
   const both: Profile = {
     ...EMPTY,
@@ -451,11 +447,6 @@ describe('classify — names in two scripts', () => {
     });
   });
 
-  it('with the setting off, a plain box takes the name', () => {
-    expect(fields('<label for="a">First name</label><input id="a">', { profile: both, latinNames: false }))
-      .toEqual({ a: 'firstName' });
-  });
-
   it('a box asked in another script takes the name, never the Latin one', () => {
     expect(fields('<label for="a">שם פרטי</label><input id="a" name="firstName">', { profile: both }))
       .toEqual({ a: 'firstName' });
@@ -486,7 +477,7 @@ describe('classify — names in two scripts', () => {
 describe('classify — a phone number split across boxes', () => {
   /** id -> [field, confidence] for every recognised row. */
   const parts = (
-    html: string, opts: { splitPhones?: boolean; lessons?: Lesson[]; profile?: Profile } = {},
+    html: string, opts: { lessons?: Lesson[]; profile?: Profile } = {},
   ): Record<string, [string, string]> =>
     Object.fromEntries(run(mount(html), opts).filter((r) => r.field).map((r) => [idOf(r), [r.field!, r.confidence]]));
 
@@ -620,12 +611,6 @@ describe('classify — a phone number split across boxes', () => {
       <option>France (+33)</option><option>Germany (+49)</option></select><input id="p" type="tel"></div>`;
     const il: Profile = { ...EMPTY, values: { phone: '+972 54-123-4567' } };
     expect(parts(html, { profile: il })).toEqual({ c: ['phoneCountryCode', 'low'], p: ['phoneAfterCode', 'low'] });
-  });
-
-  it('with the setting off, nothing is read as a part', () => {
-    expect(parts(`
-      <div><label for="c">Phone</label><select id="c">${DIAL}</select><input id="p" type="tel" name="phone"></div>`,
-    { splitPhones: false })).toEqual({ p: ['phone', 'high'] });
   });
 
   it('a lesson on one box still decides that box', () => {

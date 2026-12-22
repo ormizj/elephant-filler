@@ -270,7 +270,7 @@ export interface FieldMatch {
   attachedOnce?: boolean;
   /**
    * …because the page already showed the document by name when we went to attach it
-   * — the site had it before us (`settings.skipFilesOnForm`). Set with `attachedOnce`.
+   * — the site had it before us. Set with `attachedOnce`.
    */
   shownOnForm?: boolean;
   /**
@@ -382,67 +382,11 @@ export interface Settings {
    */
   learnTickBoxes: boolean;
   /**
-   * Remember long answers too — text areas, rich text, anything past a short answer —
-   * except an edit of our fill of a saved long detail. Read in one place: `learningPolicy`.
-   */
-  learnLongAnswers: boolean;
-  /**
    * Clicking into a box offers a small field chip beside it — "Phone (local) ▾",
    * "Set field ▾" — whose menu says what fills that box: one of the values the user
    * keeps, or nothing. See `content/bindChip.ts`.
    */
   offerFieldMenu: boolean;
-  /**
-   * Read a phone number a form asks for in parts — a dial-code list and the rest, a
-   * prefix and the rest, a US area code, exchange and line — and fill each box with
-   * its part of the user's number (`shared/phoneParts.ts`). Off, those boxes are read
-   * as before. Read in one place: the Controller's `splitPhones`.
-   */
-  splitPhoneNumbers: boolean;
-  /**
-   * A box that just says "First name" (or last, or full) and asks in Latin letters
-   * takes the Latin spelling of the name, when the profile keeps one; a box asked in
-   * another script takes the name as written. Off, such a box always takes the name
-   * as written. Read in one place: the Controller's `latinNames`.
-   */
-  preferLatinNames: boolean;
-  /**
-   * Before attaching the CV or the cover letter, look for its file name on the page:
-   * a page that shows it already has it — a draft the site kept, a page reloaded after
-   * the upload, a file attached by hand — and no box on it gets it again, nor after
-   * the user removes it. Off, only what this page load attached itself counts. Read in
-   * one place: the Controller's `skipFilesOnForm`.
-   */
-  skipFilesOnForm: boolean;
-  /**
-   * Hold the CV and cover letter back until the page has loaded and been still for a
-   * moment: an upload widget may not be ready when the page first shows it (Greenhouse
-   * fetches each box's upload target after it mounts), and a file handed over before
-   * then fails on the site's side. Read in one place: the Controller's
-   * `waitBeforeUploads`.
-   */
-  waitBeforeUploads: boolean;
-  /**
-   * Keep the page where the user left it while the extension fills it: after each
-   * write, put the window's scroll back if the site scrolled to the box (a focus
-   * handler, a dropdown opening) and the user did not scroll meanwhile. Read in one
-   * place: the Controller's `holdScroll`.
-   */
-  holdScrollWhileFilling: boolean;
-  /**
-   * Read the forms inside web components — the shadow roots some application forms
-   * are built from (SmartRecruiters, UI5, Shoelace), invisible to an ordinary look at
-   * the page. Read in one place: the Controller's `webComponents`.
-   */
-  readWebComponents: boolean;
-  /**
-   * Work the dropdowns a site drew instead of a native list — a button that opens a
-   * list, a box that suggests as it is typed in, a box with a list of its own: open
-   * it, pick the one choice the value means, and check it took. Off, such a box is
-   * typed into as text and a list button is left alone. Read in one place: the
-   * Controller's `dropdowns`.
-   */
-  fillDropdowns: boolean;
   /**
    * Keep the pill on every page while the extension is on, so the user can always
    * see that it is filling and learning — not only once something was filled.
@@ -456,28 +400,12 @@ export interface Settings {
    */
   openCardWhenFilled: boolean;
   /**
-   * The page pill can be dragged anywhere and, let go, sticks to the nearer left or
-   * right edge at that height — like a floating button in an app. The spot is
-   * `pillPlace`. Off, the pill stays in its corner. Read in one place:
-   * `pillPlacement` in `shared/pillPlace.ts`.
-   */
-  movablePill: boolean;
-  /**
    * Where the user left the page pill — its side and its height as a fraction of
    * the window — or `null` for the stylesheet's corner. Written by a drop on any
    * page. Stays on this browser (`LOCAL_SETTINGS`): a phone and a laptop want
    * different spots.
    */
   pillPlace: PillPlace | null;
-  /**
-   * Only ever open a queued link as a web page — never let one hand off to a phone
-   * app. An `intent://` entry is opened at the `browser_fallback_url` it carries;
-   * one with no web address at all is not opened. Off hands the link over as
-   * written, for someone who would rather finish in the app.
-   *
-   * Read in exactly one place — `navigableUrl` in `shared/appLink.ts`.
-   */
-  keepInBrowser: boolean;
   /**
    * How many job tabs a queue keeps open at once (the name predates batches — it is
    * not one). The queue refills back up to this number as you finish each one, so a
@@ -490,44 +418,6 @@ export interface Settings {
    * Off by default: one Start, one batch. Read only by `carryOnBatch`.
    */
   queueCarriesOn: boolean;
-  /**
-   * Add to starts on the batch begun today, while it still takes links, instead of
-   * a new batch. Either way an add's batch and a pick stick while the Options page
-   * stays open. Read only by `addTargetPolicy`.
-   */
-  addToTodaysBatch: boolean;
-  /**
-   * Starting a queue while the switch (`fillAutomatically`) is off turns it on for
-   * the queue, and back off once the queue is over — it ended, and the last tab it
-   * opened (an employer's form opened from one included) has closed. A queue tab that fills nothing is not a queue. The switch is
-   * left alone when it was already on. Read in one place: `fillingForQueue` in
-   * `background/session.ts`.
-   */
-  queueTurnsOn: boolean;
-  /**
-   * A posting the queue opens joins the browser tab group the queue is in: the one
-   * Start was pressed from, or the one its tabs were put into since. Read in one
-   * place: `queueGroup` in `background/session.ts`.
-   */
-  queueKeepsGroup: boolean;
-  /**
-   * An Options page, and the postings Open all new opens, join the tab group of the
-   * tab they were asked for from. The queue has its own (`queueKeepsGroup`). Read in
-   * one place: `groupToOpenIn` in `background/tabGroup.ts`.
-   */
-  openInSameGroup: boolean;
-  /**
-   * Closing a tab that Postings → Open all new opened marks its posting done, as
-   * closing a queue tab does. Read in one place: `finishesOpenedTabs` in
-   * `background/session.ts`.
-   */
-  openedTabsFinish: boolean;
-  /**
-   * Show done postings in a batch older than the one the latest queue ran as
-   * **Stale**, with a filter of their own (Options → Queue → Postings) and Remove
-   * stale. A view only: nothing is stored differently. Read only by `staleBefore`.
-   */
-  markStalePostings: boolean;
   /**
    * Where the review card sits, and how big it is, on desktop.
    *

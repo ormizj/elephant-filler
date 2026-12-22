@@ -229,7 +229,7 @@ describe('phoneSplitLines — how the numbers in the profile split', () => {
 });
 
 describe('Postings — the action bar, in words', () => {
-  const ctx = { finishesOnClose: true, syncOn: false };
+  const ctx = { syncOn: false };
 
   it('counts what each action would take, in the dropdown and on the button', () => {
     expect(postingsActionText('open', 5)).toBe('Open in tabs (5)');
@@ -243,7 +243,6 @@ describe('Postings — the action bar, in words', () => {
 
   it('asks with the count, and says what else the press will do only when it does it', () => {
     expect(postingsConfirmText('open', 12, ctx)).toBe('Open 12 postings in new tabs? Closing a tab marks its posting done.');
-    expect(postingsConfirmText('open', 12, { ...ctx, finishesOnClose: false })).toBe('Open 12 postings in new tabs?');
     expect(postingsConfirmText('done', 1, ctx)).toBe('Mark 1 posting done?');
     expect(postingsConfirmText('remove', 1, ctx)).toBe('Remove 1 posting from the queue?');
     expect(postingsConfirmText('remove', 2, { ...ctx, syncOn: true })).toMatch(/^Remove 2 postings from the queue\? .*other browser/);

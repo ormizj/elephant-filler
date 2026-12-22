@@ -25,10 +25,10 @@ describe('settings', () => {
   it('backfills a setting an older install never stored', async () => {
     // Written before sessionBatchSize existed; reading must not yield undefined,
     // or the session would open zero tabs.
-    await chrome.storage.local.set({ settings: { keepInBrowser: false } });
+    await chrome.storage.local.set({ settings: { showActivePill: false } });
     const settings = await getSettings();
     expect(settings.sessionBatchSize).toBe(2);
-    expect(settings.keepInBrowser).toBe(false);
+    expect(settings.showActivePill).toBe(false);
     expect(settings.openCardWhenFilled).toBe(false);
   });
 
@@ -170,6 +170,22 @@ describe('dropRetiredKeys', () => {
         addLinksInOnePress: false,
         fillEmptyDetails: false,
         rememberTypedAnswers: true,
+        learnLongAnswers: false,
+        splitPhoneNumbers: false,
+        preferLatinNames: false,
+        skipFilesOnForm: false,
+        waitBeforeUploads: false,
+        holdScrollWhileFilling: false,
+        readWebComponents: false,
+        fillDropdowns: false,
+        movablePill: false,
+        keepInBrowser: false,
+        queueTurnsOn: false,
+        queueKeepsGroup: false,
+        openInSameGroup: false,
+        openedTabsFinish: false,
+        markStalePostings: false,
+        addToTodaysBatch: false,
       },
       profile: { values: { email: 'a@x' } },
     });

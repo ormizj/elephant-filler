@@ -24,7 +24,7 @@ import type {
 } from '../shared/types';
 import { DEFAULT_PROFILE, DEFAULT_SETTINGS } from '../shared/defaults';
 import { getState, mutateLessons, mutateProfile, patchSettings, setFillingOn } from '../shared/storage';
-import { pillPlacement, type PillPlace } from '../shared/pillPlace';
+import { normalizePillPlace, type PillPlace } from '../shared/pillPlace';
 import { BUILD_ID } from '../shared/buildId';
 import { getDoc, cvFileToFile } from '../shared/cvStore';
 import {
@@ -167,22 +167,8 @@ class Controller {
       onLessonHits: (ids) => this.countHits(ids),
       onAnswer: (a) => this.onAnswer(a),
       onFocusInput: (info) => this.onFocusInput(info),
-      // The one reader of `splitPhoneNumbers`.
-      splitPhones: () => this.settings.splitPhoneNumbers,
-      // The one reader of `preferLatinNames`.
-      latinNames: () => this.settings.preferLatinNames,
-      // The one reader of `skipFilesOnForm`.
-      skipFilesOnForm: () => this.settings.skipFilesOnForm,
-      // The one reader of `waitBeforeUploads`.
-      waitBeforeUploads: () => this.settings.waitBeforeUploads,
-      // The one reader of `holdScrollWhileFilling`.
-      holdScroll: () => this.settings.holdScrollWhileFilling,
-      // The one reader of `readWebComponents`.
-      webComponents: () => this.settings.readWebComponents,
       // Groups of tick boxes are questions only while they are learned.
       tickGroups: () => learningPolicy(this.settings).tickBoxes,
-      // The one reader of `fillDropdowns`.
-      dropdowns: () => this.settings.fillDropdowns,
     });
   }
 
@@ -820,7 +806,7 @@ class Controller {
         ? { active: !!this.queue.active, batchName: this.queue.batchName, progress: this.queue.progress ?? NO_PROGRESS }
         : undefined,
       layout: this.draggedLayout ?? this.settings.modalLayout,
-      pill: pillPlacement(this.settings),
+      pill: { place: normalizePillPlace(this.settings.pillPlace) },
     });
     // Decided on every report, not when the card is made: the first sweep of a
     // page often fills nothing, and the form behind "Apply now" arrives later.

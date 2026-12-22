@@ -5,9 +5,9 @@ import {
   MAX_LONG_ANSWER, MAX_REMEMBERED_LENGTH, type LearnInput, type LearningPolicy,
 } from './learning';
 
-const ON: LearningPolicy = { on: true, tickBoxes: true, longAnswers: true };
-/** The two kinds of answer this build began remembering, switched off. */
-const PLAIN: LearningPolicy = { on: true, tickBoxes: false, longAnswers: false };
+const ON: LearningPolicy = { on: true, tickBoxes: true };
+/** Tick boxes switched off. */
+const NO_TICKS: LearningPolicy = { on: true, tickBoxes: false };
 
 const input = (over: Partial<LearnInput> = {}): LearnInput => ({
   kind: 'text',
@@ -224,9 +224,9 @@ describe('decideLearning — one rule: next time, the question gets what you lef
   });
 
   it('with tick boxes off, a tick box teaches nothing', () => {
-    expect(decideLearning(input({ kind: 'checkbox', value: 'Yes', matches: ['c_x'] }), PLAIN)).toEqual({});
-    expect(decideLearning(input({ kind: 'checkbox', value: 'No', before: ourFill('c_x', 'Yes') }), PLAIN)).toEqual({});
-    expect(decideLearning(input({ kind: 'checkboxes', value: 'English' }), PLAIN)).toEqual({});
+    expect(decideLearning(input({ kind: 'checkbox', value: 'Yes', matches: ['c_x'] }), NO_TICKS)).toEqual({});
+    expect(decideLearning(input({ kind: 'checkbox', value: 'No', before: ourFill('c_x', 'Yes') }), NO_TICKS)).toEqual({});
+    expect(decideLearning(input({ kind: 'checkboxes', value: 'English' }), NO_TICKS)).toEqual({});
   });
 
   it('a tick box ticked is kept for its own question — never linked to another Yes', () => {
@@ -261,12 +261,6 @@ describe('decideLearning — one rule: next time, the question gets what you lef
       .toEqual({ ignore: true, narrow: true });
   });
 
-  it('with long answers off, long text and rich text are never kept', () => {
-    expect(decideLearning(input({ kind: 'textarea', value: 'Dear team, I am writing…' }), PLAIN)).toEqual({});
-    expect(decideLearning(input({ kind: 'editable', value: 'hello there' }), PLAIN)).toEqual({});
-    expect(decideLearning(input({ value: 'x'.repeat(MAX_REMEMBERED_LENGTH + 1) }), PLAIN)).toEqual({});
-  });
-
   it('a long answer is kept for its question, up to a limit', () => {
     expect(decideLearning(input({ kind: 'textarea', value: 'Dear team, I am writing…' }), ON))
       .toEqual({ create: { kind: 'longText', value: 'Dear team, I am writing…' } });
@@ -284,9 +278,6 @@ describe('decideLearning — one rule: next time, the question gets what you lef
     expect(decideLearning(input({
       kind: 'textarea', value: 'Why I want this job…', before: { ...ourFill('additionalInfo', 'Available from March.'), longDetail: true },
     }), ON)).toEqual({});
-    expect(decideLearning(input({
-      kind: 'textarea', value: 'Why I want this job…', before: ourFill('additionalInfo', 'Available from March.'),
-    }), PLAIN)).toEqual({});
   });
 
   it('a page where nothing was recognised keeps no new answer — it still links a saved value', () => {
@@ -304,7 +295,7 @@ describe('decideLearning — one rule: next time, the question gets what you lef
   });
 
   it('learns nothing with the switch off', () => {
-    const OFF: LearningPolicy = { on: false, tickBoxes: true, longAnswers: true };
+    const OFF: LearningPolicy = { on: false, tickBoxes: true };
     expect(decideLearning(input({ matches: ['email'] }), OFF)).toEqual({});
     expect(decideLearning(input({ value: '1 month' }), OFF)).toEqual({});
     expect(decideLearning(input({ value: '', before: ourFill('city', 'Haifa') }), OFF)).toEqual({});
@@ -330,9 +321,8 @@ describe('samePhone', () => {
 
 describe('learningPolicy', () => {
   it('reads the one switch', () => {
-    expect(learningPolicy(DEFAULT_SETTINGS)).toEqual({ on: true, tickBoxes: true, longAnswers: true });
+    expect(learningPolicy(DEFAULT_SETTINGS)).toEqual({ on: true, tickBoxes: true });
     expect(learningPolicy({ ...DEFAULT_SETTINGS, learnFromTyping: false })).toMatchObject({ on: false });
-    expect(learningPolicy({ ...DEFAULT_SETTINGS, learnTickBoxes: false, learnLongAnswers: false }))
-      .toEqual({ on: true, tickBoxes: false, longAnswers: false });
+    expect(learningPolicy({ ...DEFAULT_SETTINGS, learnTickBoxes: false })).toEqual({ on: true, tickBoxes: false });
   });
 });

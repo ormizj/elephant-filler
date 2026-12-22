@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  PILL_DRAG_SLOP, isDrag, normalizePillPlace, pillPlacement, pillTop, placeFromDrop,
+  PILL_DRAG_SLOP, isDrag, normalizePillPlace, pillTop, placeFromDrop,
 } from './pillPlace';
-import { DEFAULT_SETTINGS } from './defaults';
 
 describe('placeFromDrop', () => {
   it('sticks to the nearer side', () => {
@@ -67,18 +66,4 @@ describe('normalizePillPlace', () => {
     'refuses %j',
     (raw) => expect(normalizePillPlace(raw)).toBeNull(),
   );
-});
-
-describe('pillPlacement', () => {
-  it('is movable and in its default spot out of the box', () => {
-    expect(pillPlacement(DEFAULT_SETTINGS)).toEqual({ movable: true, place: null });
-  });
-  it('carries the stored place', () => {
-    const s = { ...DEFAULT_SETTINGS, pillPlace: { side: 'left' as const, y: 0.4 } };
-    expect(pillPlacement(s)).toEqual({ movable: true, place: { side: 'left', y: 0.4 } });
-  });
-  it('ignores the stored place with the setting off', () => {
-    const s = { ...DEFAULT_SETTINGS, movablePill: false, pillPlace: { side: 'left' as const, y: 0.4 } };
-    expect(pillPlacement(s)).toEqual({ movable: false, place: null });
-  });
 });

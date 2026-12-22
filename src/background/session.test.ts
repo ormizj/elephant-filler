@@ -490,12 +490,6 @@ describe('openUrls — the tabs join the group of the tab it was pressed in', ()
     await settled(openUrls(URLS, 500, tab));
     expect(opened().map((t) => t.groupId)).toEqual([-1, -1]);
   });
-
-  it('with the setting off, they join none', async () => {
-    await saveSettings({ ...(await getSettings()), openInSameGroup: false });
-    await settled(openUrls(URLS, 500, await from(7)));
-    expect(opened().map((t) => t.groupId)).toEqual([-1, -1]);
-  });
 });
 
 describe('openUrls — closing an opened tab finishes its posting', () => {
@@ -511,17 +505,6 @@ describe('openUrls — closing an opened tab finishes its posting', () => {
     expect(openTabs.size).toBe(1);
     expect(await sessionTabs()).toEqual([]);
     expect((await openedTabs()).map(([, u]) => u)).toEqual(['https://j.test/2']);
-  });
-
-  it('finishes nothing with openedTabsFinish off', async () => {
-    await seed(1);
-    await saveSettings({ ...(await getSettings()), openedTabsFinish: false });
-    await settled(openUrls(['https://j.test/1']));
-    const [[tab]] = await openedTabs();
-    closeTab(tab);
-    await settled(onTabClosed(tab));
-    expect(await statuses()).toEqual({ 'https://j.test/1': 'new' });
-    expect(await openedTabs()).toEqual([]);
   });
 
   it('Undo closes the tabs still open without finishing them, and unfinishes the closed ones', async () => {
@@ -591,14 +574,6 @@ describe('queued links that would leave the browser', () => {
     expect([...openTabs.values()].map((t) => t.url)).toEqual(['https://ats.test/jobs/7']);
     // Recorded against the database's own key, not the address it opened at.
     expect((await sessionTabs()).map(([, url]) => url)).toEqual([intent]);
-  });
-
-  it('hands the app link over when keepInBrowser is off', async () => {
-    await chrome.storage.local.set({ settings: { keepInBrowser: false } });
-    await saveJobUrls(addUrls([], [APP], 1000).list);
-    await settled(startSession(1));
-
-    expect([...openTabs.values()].map((t) => t.url)).toEqual([APP]);
   });
 });
 
@@ -704,8 +679,8 @@ describe('progress counts this queue, not every queue before it', () => {
 
 describe('the on/off switch follows the queue', () => {
   const switchOn = async () => (await getSettings()).fillAutomatically;
-  const setSwitch = async (on: boolean, turnsOn = true) =>
-    saveSettings({ ...(await getSettings()), fillAutomatically: on, queueTurnsOn: turnsOn });
+  const setSwitch = async (on: boolean) =>
+    saveSettings({ ...(await getSettings()), fillAutomatically: on });
 
   it('a queue started while paused turns filling on, and off again once it drains', async () => {
     await setSwitch(false);
@@ -775,13 +750,6 @@ describe('the on/off switch follows the queue', () => {
       closeTab(tab);
       await settled(onTabClosed(tab));
     }
-    expect(await switchOn()).toBe(false);
-  });
-
-  it('with the setting off, a paused extension stays paused', async () => {
-    await setSwitch(false, false);
-    await seed(1);
-    await settled(startSession(1));
     expect(await switchOn()).toBe(false);
   });
 });
@@ -905,13 +873,5 @@ describe('the queue keeps to its tab group', () => {
     await settled(stopSession());
     await settled(startSession(1, undefined, -1));
     expect(await queueGroups()).toEqual([9]);
-  });
-
-  it('with the setting off, opens them in no group', async () => {
-    await seed(2);
-    await saveSettings({ ...(await getSettings()), queueKeepsGroup: false });
-    await otherTab(9);
-    await settled(startSession(1, undefined, 9));
-    expect(await queueGroups()).toEqual([-1]);
   });
 });

@@ -51,10 +51,10 @@ export interface SheetData {
   /** Desktop size/position. Ignored on narrow screens (bottom sheet). */
   layout?: ModalLayout;
   /**
-   * Whether the folded pill can be dragged, and where the user left it (`null`: the
-   * stylesheet's corner). From `pillPlacement`; desktop and phone alike.
+   * Where the user left the folded pill (`null`: the stylesheet's corner), on a
+   * desktop and a phone alike. Absent, the pill cannot be dragged.
    */
-  pill?: { movable: boolean; place: PillPlace | null };
+  pill?: { place: PillPlace | null };
 }
 
 export interface SheetCallbacks {
@@ -204,7 +204,7 @@ export abstract class Sheet<D extends SheetData> {
       pill.style.setProperty('--pill-slot', String(this.slot));
       this.shadow.append(pill);
       this.placePill(pill);
-      if (this.data?.pill?.movable) this.makePillDraggable(pill);
+      if (this.data?.pill) this.makePillDraggable(pill);
       return;
     }
 
@@ -656,7 +656,7 @@ export abstract class Sheet<D extends SheetData> {
     const finish = () => {
       if (done) return;
       done = true;
-      if (this.data) this.data.pill = { movable: true, place };
+      if (this.data) this.data.pill = { place };
       this.geom.onPillPlace?.(place);
       this.releasePill();
     };

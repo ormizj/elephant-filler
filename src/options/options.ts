@@ -31,7 +31,7 @@ import { dropField, forget, lessonsFor, targetField } from '../shared/lessons';
 import { extractUrls } from '../shared/urlImport';
 import {
   ALL_JOB_STATUSES, addUrls, applyStatus, deleteUrls, finishedAt, jobUrlStats, jobView, lastAddedAt,
-  markDone, restoreUrls, staleBefore, unfinish, visibleUrls, type JobView, type RemovedPosting,
+  markDone, restoreUrls, unfinish, visibleUrls, type JobView, type RemovedPosting,
 } from '../shared/jobUrls';
 import {
   filterPostings, ADDED_PRESETS, dayStart, dayValue, EMPTY_FILTER, parseTerms, presetRange, tickedPostings, tickState, topSites,
@@ -1282,51 +1282,19 @@ async function initSettings(): Promise<void> {
   const fillAuto = $<HTMLInputElement>('fill-auto');
   const learnTyping = $<HTMLInputElement>('learn-typing');
   const learnTicks = $<HTMLInputElement>('learn-tick-boxes');
-  const learnLong = $<HTMLInputElement>('learn-long-answers');
   const fieldMenu = $<HTMLInputElement>('offer-field-menu');
-  const splitPhones = $<HTMLInputElement>('split-phones');
-  const latinNames = $<HTMLInputElement>('prefer-latin-names');
-  const skipFiles = $<HTMLInputElement>('skip-files-on-form');
-  const waitUploads = $<HTMLInputElement>('wait-before-uploads');
-  const holdScroll = $<HTMLInputElement>('hold-scroll');
-  const webComponents = $<HTMLInputElement>('read-web-components');
-  const dropdowns = $<HTMLInputElement>('fill-dropdowns');
   const showPill = $<HTMLInputElement>('show-pill');
   const openCard = $<HTMLInputElement>('open-card-filled');
-  const movablePill = $<HTMLInputElement>('movable-pill');
-  const keepInBrowser = $<HTMLInputElement>('keep-in-browser');
-  const queueTurnsOn = $<HTMLInputElement>('queue-turns-on');
-  const keepsGroup = $<HTMLInputElement>('queue-keeps-group');
-  const sameGroup = $<HTMLInputElement>('open-in-same-group');
-  const openedFinish = $<HTMLInputElement>('opened-tabs-finish');
-  const markStale = $<HTMLInputElement>('mark-stale');
   const carriesOn = $<HTMLInputElement>('queue-carries-on');
-  const addToToday = $<HTMLInputElement>('add-to-today');
 
   const settings = await getSettings();
   fillAuto.checked = settings.fillAutomatically;
   learnTyping.checked = settings.learnFromTyping;
   learnTicks.checked = settings.learnTickBoxes;
-  learnLong.checked = settings.learnLongAnswers;
   fieldMenu.checked = settings.offerFieldMenu;
-  splitPhones.checked = settings.splitPhoneNumbers;
-  latinNames.checked = settings.preferLatinNames;
-  skipFiles.checked = settings.skipFilesOnForm;
-  waitUploads.checked = settings.waitBeforeUploads;
-  holdScroll.checked = settings.holdScrollWhileFilling;
-  webComponents.checked = settings.readWebComponents;
-  dropdowns.checked = settings.fillDropdowns;
   showPill.checked = settings.showActivePill;
   openCard.checked = settings.openCardWhenFilled;
-  movablePill.checked = settings.movablePill;
-  keepInBrowser.checked = settings.keepInBrowser;
-  queueTurnsOn.checked = settings.queueTurnsOn;
-  keepsGroup.checked = settings.queueKeepsGroup;
-  sameGroup.checked = settings.openInSameGroup;
-  openedFinish.checked = settings.openedTabsFinish;
-  markStale.checked = settings.markStalePostings;
   carriesOn.checked = settings.queueCarriesOn;
-  addToToday.checked = settings.addToTodaysBatch;
 
   const persist = async () => {
     const s = await getSettings();
@@ -1335,35 +1303,16 @@ async function initSettings(): Promise<void> {
       fillAutomatically: fillAuto.checked,
       learnFromTyping: learnTyping.checked,
       learnTickBoxes: learnTicks.checked,
-      learnLongAnswers: learnLong.checked,
       offerFieldMenu: fieldMenu.checked,
-      splitPhoneNumbers: splitPhones.checked,
-      preferLatinNames: latinNames.checked,
-      skipFilesOnForm: skipFiles.checked,
-      waitBeforeUploads: waitUploads.checked,
-      holdScrollWhileFilling: holdScroll.checked,
-      readWebComponents: webComponents.checked,
-      fillDropdowns: dropdowns.checked,
       showActivePill: showPill.checked,
       openCardWhenFilled: openCard.checked,
-      movablePill: movablePill.checked,
-      keepInBrowser: keepInBrowser.checked,
-      queueTurnsOn: queueTurnsOn.checked,
-      queueKeepsGroup: keepsGroup.checked,
-      openInSameGroup: sameGroup.checked,
-      openedTabsFinish: openedFinish.checked,
-      markStalePostings: markStale.checked,
       queueCarriesOn: carriesOn.checked,
-      addToTodaysBatch: addToToday.checked,
     });
     void renderQueue();
     setStatus($('settings-status'), 'Saved', 'ok');
   };
 
-  for (const control of [
-    fillAuto, learnTyping, fieldMenu, splitPhones, latinNames, skipFiles, showPill, openCard, movablePill, keepInBrowser, queueTurnsOn, markStale,
-    keepsGroup, sameGroup, openedFinish, carriesOn, addToToday, webComponents, dropdowns, learnTicks, learnLong, waitUploads, holdScroll,
-  ]) {
+  for (const control of [fillAuto, learnTyping, learnTicks, fieldMenu, showPill, openCard, carriesOn]) {
     control.addEventListener('change', persist);
   }
   // The popup's and the card's switch write the same setting; this row follows them.
@@ -1375,27 +1324,10 @@ async function initSettings(): Promise<void> {
   attachRowHelp(fillAuto, SETTINGS_HELP.fillAutomatically);
   attachRowHelp(learnTyping, SETTINGS_HELP.learnFromTyping);
   attachRowHelp(learnTicks, SETTINGS_HELP.learnTickBoxes);
-  attachRowHelp(learnLong, SETTINGS_HELP.learnLongAnswers);
   attachRowHelp(fieldMenu, SETTINGS_HELP.offerFieldMenu);
-  attachRowHelp(splitPhones, SETTINGS_HELP.splitPhoneNumbers);
-  attachRowHelp(latinNames, SETTINGS_HELP.preferLatinNames);
-  attachRowHelp(skipFiles, SETTINGS_HELP.skipFilesOnForm);
-  attachRowHelp(waitUploads, SETTINGS_HELP.waitBeforeUploads);
-  attachRowHelp(holdScroll, SETTINGS_HELP.holdScrollWhileFilling);
-  attachRowHelp(webComponents, SETTINGS_HELP.readWebComponents);
-  attachRowHelp(dropdowns, SETTINGS_HELP.fillDropdowns);
   attachRowHelp(showPill, SETTINGS_HELP.showActivePill);
   attachRowHelp(openCard, SETTINGS_HELP.openCardWhenFilled);
-  attachRowHelp(movablePill, SETTINGS_HELP.movablePill);
-  attachRowHelp(keepInBrowser, SETTINGS_HELP.keepInBrowser);
-  attachRowHelp(queueTurnsOn, SETTINGS_HELP.queueTurnsOn);
-  attachRowHelp(keepsGroup, SETTINGS_HELP.queueKeepsGroup);
-  attachRowHelp(sameGroup, SETTINGS_HELP.openInSameGroup);
-  attachRowHelp(openedFinish, SETTINGS_HELP.openedTabsFinish);
-  attachRowHelp(markStale, SETTINGS_HELP.markStalePostings);
   attachRowHelp(carriesOn, SETTINGS_HELP.queueCarriesOn);
-  attachRowHelp(addToToday, SETTINGS_HELP.addToTodaysBatch);
-  attachHelp($('queue-settings-heading'), CONCEPT_HELP.sessions);
 
   // One line under the heading; how the drag, the snapping and the keys work, what
   // the frame stands for and that it is desktop-only, behind its `?`. Two
@@ -1850,7 +1782,7 @@ let postingsFilter: PostingsFilter = { ...EMPTY_FILTER };
 const unticked = new Set<string>();
 /** The latest list drawn, so a tick redraws the bar without a read. */
 let postingsList: JobUrlEntry[] = [];
-/** Where the stale line falls (`staleBefore`), read once per `renderQueue`. 0: no line. */
+/** Where the stale line falls: the batch the latest queue ran (`jobView`). 0: none has. */
 let staleLine = 0;
 /** The batches as the last `renderQueue` saw them, newest first. */
 let batchList: BatchSummary[] = [];
@@ -1917,7 +1849,7 @@ let postingsAction: PostingsAction = 'open';
 /** Whether the bar is asking about it. */
 let postingsAsking = false;
 /** What a confirm says besides the count, as `drawQueue` last read it. */
-let confirmContext: PostingsConfirmContext = { finishesOnClose: true, syncOn: false };
+let confirmContext: PostingsConfirmContext = { syncOn: false };
 /** What the last action did — what its Undo takes back. */
 let lastPostings: { action: PostingsAction; urls: string[]; since: number; removed?: RemovedPosting[] } | undefined;
 let postingsClock: { arm(): void; stop(): void } | undefined;
@@ -1994,7 +1926,7 @@ function cancelPostings(): void {
 /**
  * Do it, and say so in the bar with an Undo. Read again on the press: the list may
  * have moved since the draw. Opening hands the tabs to the background, with no queue
- * and no slots; closing one finishes its posting (`openedTabsFinish`). Removing is a
+ * and no slots; closing one finishes its posting. Removing is a
  * tombstone per posting, in one write; the unticked rows stay unticked.
  */
 async function runPostings(): Promise<void> {
@@ -2131,7 +2063,7 @@ function fillSelectOnce(select: HTMLSelectElement, items: SelectItem[]): void {
  * options are rebuilt on any add, and a rebuilt select shows its first option. In
  * the select, what is on screen stands; elsewhere, the page's choice or the rule.
  */
-function renderAddTarget(list: JobUrlEntry[], settings: Settings): void {
+function renderAddTarget(list: JobUrlEntry[]): void {
   const select = $<HTMLSelectElement>('add-target');
   const shown = select.value;
   fillSelectOnce(select, [
@@ -2140,7 +2072,7 @@ function renderAddTarget(list: JobUrlEntry[], settings: Settings): void {
   ]);
   const want = document.activeElement === select
     ? shown
-    : String(shownAddTarget(addPick, list, Date.now(), settings));
+    : String(shownAddTarget(addPick, list, Date.now()));
   select.value = want;
   if (select.value !== want) select.value = 'new';
 }
@@ -2186,8 +2118,8 @@ function renderQueue(): Promise<void> {
 
 async function drawQueue(): Promise<void> {
   const [list, settings, choices] = await Promise.all([getJobUrls(), getSettings(), getQueueChoices()]);
-  staleLine = staleBefore(settings, choices.runBatch ?? 0);
-  confirmContext = { finishesOnClose: settings.openedTabsFinish, syncOn: settings.syncEnabled };
+  staleLine = choices.runBatch ?? 0;
+  confirmContext = { syncOn: settings.syncEnabled };
   postingsList = list;
   batchList = batchSummaries(list);
   renderStats(jobUrlStats(list, staleLine));
@@ -2196,7 +2128,7 @@ async function drawQueue(): Promise<void> {
   renderFilters(list);
   $('url-reset').hidden = !filterIsSet(postingsFilter);
   renderPostingsBar(list);
-  renderAddTarget(list, settings);
+  renderAddTarget(list);
 
   const { page, left } = pageOf(visibleEntries(list), shownCount);
   const ul = $('urls-list');

@@ -4,7 +4,7 @@
  * A site that took the CV lists it by name — "cv.pdf ✕", a "Remove cv.pdf" button —
  * and goes on doing so after a reload, or when it restores a draft. That is the one
  * thing a page load can know about a file it did not attach itself, so the engine
- * asks here before it attaches into any upload (`settings.skipFilesOnForm`).
+ * asks here before it attaches into any upload.
  *
  * The whole page, not one form: the user's rule is that a document already on the
  * page goes into no other box. Our own marks are skipped — the card and the field

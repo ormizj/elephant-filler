@@ -216,12 +216,6 @@ describe('FillEngine — each document is attached once per page', () => {
       expect(attaches).toHaveLength(1);
     });
 
-    it('with the setting off, the box gets the file', () => {
-      shown();
-      engine({ skipFilesOnForm: () => false }).sweep();
-      expect(attaches).toHaveLength(1);
-    });
-
     it('the field menu still attaches it: it is the user\'s word', () => {
       shown();
       const e = engine();

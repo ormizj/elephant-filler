@@ -72,8 +72,6 @@ export interface FillHint {
   country?: string;
   /** The languages a list's country names may be in, besides English. Absent: the page's. */
   langs?: readonly string[];
-  /** Pick from a box's own list (`<datalist>`) — `fillDropdowns`. Absent: on. */
-  lists?: boolean;
 }
 
 /**
@@ -82,7 +80,7 @@ export interface FillHint {
  * "Israel". The list only suggests, so with no one option the value goes in as it is.
  */
 function listValue(el: HTMLInputElement, value: string, hint: FillHint): string {
-  if (hint.lists === false || !el.list) return value;
+  if (!el.list) return value;
   // An option written as a bare value has no words of its own: its value is them.
   const options = Array.from(el.list.options).map((o) => ({ text: o.text.trim() || o.value, value: o.value }));
   return choiceFor(options, value, hint)?.value ?? value;

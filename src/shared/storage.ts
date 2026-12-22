@@ -233,6 +233,12 @@ export const RETIRED_SETTINGS = [
   'syncSiteConfigs', 'exportOptions', 'markDoneOnClose', 'closeTabOnSkip', 'closeTabDelayMs',
   'openCardOnQueueTabs', 'modalFullscreen', 'updateProfileFromEdits', 'addLinksInOnePress',
   'fillEmptyDetails', 'rememberTypedAnswers',
+  // Switches whose off side was only ever a bug back, or a box left empty. What they
+  // turned on is simply what the extension does.
+  'learnLongAnswers', 'splitPhoneNumbers', 'preferLatinNames', 'skipFilesOnForm',
+  'waitBeforeUploads', 'holdScrollWhileFilling', 'readWebComponents', 'fillDropdowns',
+  'movablePill', 'keepInBrowser', 'queueTurnsOn', 'queueKeepsGroup', 'openInSameGroup',
+  'openedTabsFinish', 'markStalePostings', 'addToTodaysBatch',
 ] as const;
 
 /**

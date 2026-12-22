@@ -129,7 +129,7 @@ export const SCENARIOS = [
     flow: 'fill',
     title: 'LongForm — the site scrolls each box into view as it is focused',
     url: site(HOSTS.board, 'long-form', '?scroll=1'),
-    expect: 'the page stays at its top all the same (holdScrollWhileFilling); off, it ends at the last box',
+    expect: 'the page stays at its top all the same',
   },
   {
     id: 'phone-code',

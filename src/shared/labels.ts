@@ -288,8 +288,6 @@ export function postingsGoText(action: PostingsAction, n: number): string {
 
 /** What a confirm has to say besides the count. */
 export interface PostingsConfirmContext {
-  /** Closing a tab Open opened marks its posting done (`openedTabsFinish`). */
-  finishesOnClose: boolean;
   /** Sync is on: a removal reaches the other browser. */
   syncOn: boolean;
 }
@@ -298,7 +296,7 @@ export interface PostingsConfirmContext {
 export function postingsConfirmText(action: PostingsAction, n: number, ctx: PostingsConfirmContext): string {
   switch (action) {
     case 'open':
-      return `Open ${postings(n)} in new tabs?${ctx.finishesOnClose ? ' Closing a tab marks its posting done.' : ''}`;
+      return `Open ${postings(n)} in new tabs? Closing a tab marks its posting done.`;
     case 'done':
       return `Mark ${postings(n)} done?`;
     case 'remove':

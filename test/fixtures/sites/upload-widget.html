@@ -22,8 +22,9 @@
       it sees sends the CV again on every re-draw — for ever — and the user's
       Remove never sticks. It must upload once.
 
-      ?clear=1 — the other common widget: it takes the file, lists its name, and
-      empties the same box so it can take another. An extension that judges the
+      ?clear=1 — the other common widget: it takes the file, says so,
+      and empties the same box so it can take another. It never names the file, so
+      nothing but the extension's own record says the CV is in. An extension that judges the
       attach by what the box holds afterwards calls it a failure, and attaches
       again at every re-look.
 
@@ -49,7 +50,7 @@
           if (!file) return;
           window.__uploads += 1;
           if (params.has('clear')) {
-            listed(file.name);
+            listed();
             e.target.value = '';
             return;
           }
@@ -57,15 +58,15 @@
         });
       }
 
-      /** The name listed beside the same box, which stays — and is emptied. */
-      function listed(name) {
+      /** A line beside the same box, which stays — and is emptied. */
+      function listed() {
         let list = document.getElementById('uploaded');
         if (!list) {
           list = document.createElement('span');
           list.id = 'uploaded';
           box.append(list);
         }
-        list.textContent = name;
+        list.textContent = '1 file uploaded';
       }
 
       function empty() {

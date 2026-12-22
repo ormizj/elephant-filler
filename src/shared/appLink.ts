@@ -27,7 +27,7 @@ const WEB_SCHEME = /^https?:$/;
 
 /**
  * Schemes that never navigate anywhere *and* never mean "an app will handle
- * this". Refused under either setting, and deliberately not reported as an app
+ * this". Never opened, and deliberately not reported as an app
  * link: a `mailto:` on a posting is a recruiter's address, not a broken handoff.
  */
 const MUNDANE_SCHEME = /^(mailto|tel|sms|javascript|data|blob|about|file|chrome|chrome-extension|view-source|ws|wss):$/;
@@ -125,30 +125,4 @@ export function isAppLink(href: string | null | undefined): boolean {
   const url = parse(trimmed, 'https://relative.invalid/');
   if (!url) return false;
   return !WEB_SCHEME.test(url.protocol) && !MUNDANE_SCHEME.test(url.protocol);
-}
-
-/**
- * Where a link may be opened, under `settings.keepInBrowser`.
- *
- * **The one place that setting is consulted.** Everything downstream —
- * `resolveHref`, the detector, the background's tab open, the session's queue
- * opens — is unconditional and just consumes the result, which is what keeps a
- * single flag from sprouting an `if` in six files. It is also why nothing else
- * has to check it: with the setting off an app scheme comes back as a normal
- * href, so the "we refused this" state is simply never reached.
- */
-export function navigableUrl(
-  href: string | null | undefined,
-  base: string | undefined,
-  keepInBrowser: boolean,
-): string | undefined {
-  if (keepInBrowser) return webUrl(href, base);
-  // Off restores the old blocklist exactly: the app gets the link as the page
-  // wrote it — not its fallback, since the point of turning this off is to reach
-  // the app — while what could never navigate stays refused.
-  const trimmed = candidate(href);
-  if (!trimmed) return undefined;
-  const url = parse(trimmed, base);
-  if (!url || MUNDANE_SCHEME.test(url.protocol)) return undefined;
-  return url.href;
 }

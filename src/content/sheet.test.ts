@@ -253,14 +253,14 @@ describe('the movable pill', () => {
   }
 
   it('opens the card on a press that does not move', () => {
-    const { modal } = folded({ movable: true, place: null });
+    const { modal } = folded({ place: null });
     drag(2, 1);
     expect(modal.isMinimized).toBe(false);
   });
 
   it('is a drag past the slop: no card, and it sticks to the nearer side at that height', () => {
     const onPillPlace = vi.fn();
-    const { modal } = folded({ movable: true, place: null }, { onPillPlace });
+    const { modal } = folded({ place: null }, { onPillPlace });
     drag(-700, -400);
     expect(modal.isMinimized).toBe(true);
     // Dropped with its left at 160 and its top at 340: centre (220, 362).
@@ -277,7 +277,7 @@ describe('the movable pill', () => {
     live.push(modal);
     modal.minimize();
     modal.render(modalData({
-      pill: { movable: true, place: null },
+      pill: { place: null },
       queue: { active: true, batchName: 'Dec 5', progress: { done: 1, total: 3, inFlight: 1, queued: 1, ratio: 1 / 3 } },
     }));
     boxPill();
@@ -290,7 +290,7 @@ describe('the movable pill', () => {
   });
 
   it('keeps the pill it is dragging through a repaint', () => {
-    const { modal, data } = folded({ movable: true, place: null });
+    const { modal, data } = folded({ place: null });
     const pill = pillEl();
     fire(pill, 'pointerdown', 920, 762);
     fire(window, 'pointermove', 600, 500);
@@ -299,17 +299,8 @@ describe('the movable pill', () => {
     fire(window, 'pointerup', 600, 500);
   });
 
-  it('cannot be dragged with the setting off', () => {
-    const onPillPlace = vi.fn();
-    const { modal } = folded({ movable: false, place: null }, { onPillPlace });
-    expect(pillEl().classList.contains('cf-movable')).toBe(false);
-    drag(-700, -400);
-    expect(onPillPlace).not.toHaveBeenCalled();
-    expect(modal.isMinimized).toBe(false); // the press opened it, as it always did
-  });
-
   it('sits against its side at its height, and follows the window', () => {
-    folded({ movable: true, place: { side: 'right', y: 0.5 } });
+    folded({ place: { side: 'right', y: 0.5 } });
     // No layout in jsdom: the pill's height is `--tap`.
     expect(pillEl().dataset.side).toBe('right');
     expect(pillEl().style.top).toBe(`${400 - 22}px`);
@@ -318,7 +309,7 @@ describe('the movable pill', () => {
   });
 
   it('is in its corner with no place', () => {
-    folded({ movable: true, place: null });
+    folded({ place: null });
     expect(pillEl().dataset.side).toBeUndefined();
     expect(pillEl().style.top).toBe('');
   });

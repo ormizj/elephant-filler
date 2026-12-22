@@ -357,13 +357,6 @@ describe('a box with a list of its own (datalist)', () => {
     fillTextField(c, 'London', { field: 'city' });
     expect(c.value).toBe('London');
   });
-
-  it('leaves the list alone with dropdowns off', () => {
-    const root = mount(`<input id="c" list="cl"><datalist id="cl"><option value="IL">Israel</option></datalist>`);
-    const c = root.querySelector<HTMLInputElement>('#c')!;
-    fillTextField(c, 'Israel', { field: 'country', lists: false });
-    expect(c.value).toBe('Israel');
-  });
 });
 
 describe('optionFor — a country list', () => {

@@ -64,7 +64,9 @@ export const SETTINGS_HELP: Record<keyof Settings, HelpEntry> = {
       + 'pill says what it remembered, with an Undo. A detail you left empty takes your first '
       + 'answer, but one you have saved is never changed from a page — typing over it gives '
       + 'that question its own answer instead. An answer it remembered follows the next one '
-      + 'you give. Tick boxes and long answers follow their own two settings. Nothing typed on '
+      + 'you give. Paragraphs are remembered too, except your edits to a cover letter or '
+      + 'additional information it filled: that is the letter tailored for one employer, and your '
+      + 'saved one stays as it is. Tick boxes have a switch of their own. Nothing typed on '
       + 'a page where it recognised nothing is kept. New answers it remembered are under Profile → Your '
       + 'answers; the questions it linked to your details, and the ones it leaves to you, are on '
       + 'the Questions tab.',
@@ -81,16 +83,6 @@ export const SETTINGS_HELP: Record<keyof Settings, HelpEntry> = {
       + 'still submit the form yourself.',
     when: 'Turn it off if you would rather tick every box yourself.',
   },
-  learnLongAnswers: {
-    title: 'Remember long answers',
-    short: 'A paragraph you write is offered again where the same question is asked.',
-    body: 'An answer written in a big box — “Why do you want to work here?”, a short bio — is '
-      + 'remembered for that question, like a short one, and is under Profile → Your answers to '
-      + 'read and change. Editing your cover letter or additional information after it was filled '
-      + 'is not remembered: that is the letter tailored for one employer, and your saved one stays '
-      + 'as it is.',
-    when: 'Turn it off if your long answers are different for every employer.',
-  },
   offerFieldMenu: {
     title: 'Show a field menu in the box you click',
     short: 'A chip beside the box lets you pick which of your details goes in it.',
@@ -104,87 +96,13 @@ export const SETTINGS_HELP: Record<keyof Settings, HelpEntry> = {
       + 'search box elsewhere is left alone.',
     when: 'Turn it off if you would rather it only remembered what you type.',
   },
-  splitPhoneNumbers: {
-    title: 'Fill phone numbers split across boxes',
-    short: 'A dial code, a prefix or an area code in its own box gets just that part.',
-    body: 'Some forms ask for your number in pieces: a list of dial codes and then the '
-      + 'number, a prefix like 054 and then the rest, or three boxes for 555 · 123 · 4567. '
-      + 'Each box gets its part, read off the two numbers in your profile — nothing extra '
-      + 'is saved. A number is split where you put spaces or dashes in it; one written as '
-      + 'a single run of digits is split only where the numbering plan leaves no doubt '
-      + '(US and Israeli numbers). A box too short for what would go in is left empty, '
-      + 'never cut short.',
-    when: 'Turn it off if a form’s number boxes are read wrongly; the field menu can still '
-      + 'set any one of them.',
-  },
-  preferLatinNames: {
-    title: 'Use your Latin name on English forms',
-    short: 'A box that just says “First name” gets the spelling that matches the form.',
-    body: 'If you keep your name in Latin letters as well as in its own script, a box that '
-      + 'just says “First name”, “Last name” or “Full name” gets the Latin spelling when the '
-      + 'question is in Latin letters, and your name as written when it is in another script. '
-      + 'A box that says “in English” or “Latin” always gets the Latin spelling. Without a '
-      + 'Latin name kept, nothing changes.',
-    when: 'Turn it off if English forms should get your name as written.',
-  },
-  skipFilesOnForm: {
-    title: 'Don’t attach a file twice',
-    short: 'If the page already shows your CV or cover letter by name, it is not attached again.',
-    body: 'Your CV and cover letter go into an upload at most once per page: once one is in, '
-      + 'no other box on the page gets it, and if you remove it, it is not put back. With this '
-      + 'on, the page itself is asked first — if it already shows your file by name, as a site '
-      + 'does after it takes one (a draft it kept, a page reloaded after the upload, a file you '
-      + 'attached yourself), the file is not attached again. The row in the review says which '
-      + 'file the page showed. The field menu can still attach it to any box.',
-    when: 'Turn it off if a site shows the name of a file it does not really have, and the '
-      + 'upload is left empty.',
-  },
-  waitBeforeUploads: {
-    title: 'Wait for the page before attaching files',
-    short: 'Your CV and cover letter go in once the page has finished loading.',
-    body: 'Some sites set up their upload boxes a moment after the page appears. A file '
-      + 'attached before that fails on the site’s side, with an error such as “Cannot read '
-      + 'properties of undefined”. With this on, your CV and cover letter wait until the page '
-      + 'has loaded and been still for a second and a half — a few seconds at most — while '
-      + 'everything else is filled at once. A file you pick from the field menu goes in '
-      + 'straight away.',
-    when: 'Turn it off if your files should go in the moment the page shows the box.',
-  },
-  holdScrollWhileFilling: {
-    title: 'Keep the page still while filling',
-    short: 'The page stays where you are while boxes further down are filled.',
-    body: 'Some sites scroll a box into view the moment something is typed into it, or '
-      + 'scroll a list into view as it opens. Filled from top to bottom, such a page used to '
-      + 'end at its last box, right after it loaded. With this on, the page is put back where '
-      + 'it was after each box is filled — unless you scrolled, pressed or typed in the '
-      + 'meantime, which always wins.',
-    when: 'Turn it off if a site needs to scroll as it is filled, and the page should follow it.',
-  },
-  readWebComponents: {
-    title: 'Read forms built from web components',
-    short: 'Boxes inside a site’s own components are filled and learned from too.',
-    body: 'Some application forms are built from web components, whose boxes sit inside the '
-      + 'component, out of sight of an ordinary look at the page. With this on, the extension '
-      + 'looks inside them as well: their boxes are filled, named and learned from like any '
-      + 'other. Its own card and chips are never looked into.',
-    when: 'Turn it off if a site’s own widgets start getting filled where they should not be.',
-  },
-  fillDropdowns: {
-    title: 'Pick from a site’s own lists',
-    short: 'Lists a site drew itself are opened and the right choice picked, as you would.',
-    body: 'Many forms draw their own lists instead of the browser’s: a button that opens a list '
-      + 'of countries, a box that suggests places as you type. With this on, such a list is opened '
-      + 'and the one choice your detail means is picked — “Israel” for +972, your country by any of '
-      + 'its names — and the list is checked to show it. If no one choice fits, the box is left as '
-      + 'it was and the review says so; pick it yourself and it is remembered for next time.',
-    when: 'Turn it off if a site’s list opens and closes on its own while the page is filled.',
-  },
   showActivePill: {
     title: 'Show the pill on every page',
     short: 'A small pill in the corner says filling is on, even where nothing was filled.',
     body: 'While the extension is on, a small pill sits in the corner of every page saying '
       + 'so — “On · learning” — and how much it filled. Press it to see the report, or to '
-      + 'turn the extension off. With this off, the pill appears only on pages where '
+      + 'turn the extension off, or drag it to either side of the window if it is in the '
+      + 'way. With this off, the pill appears only on pages where '
       + 'something was filled.',
     when: 'Turn it off if you would rather see it only where it did something.',
   },
@@ -197,75 +115,10 @@ export const SETTINGS_HELP: Record<keyof Settings, HelpEntry> = {
       + 'was filled get neither.',
     when: 'Turn it on if you want to check every fill as it happens.',
   },
-  movablePill: {
-    title: 'Move the pill by dragging it',
-    short: 'Drag the pill anywhere and it sticks to the nearer side of the window.',
-    body: 'When the pill covers something on a page, drag it out of the way. Let go and it '
-      + 'slides to the nearer side of the window — left or right — at the height you left it, '
-      + 'and stays there on every page in this browser until you move it again. A press that '
-      + 'does not move still opens the review. With this off, the pill goes back to its corner.',
-    when: 'Turn it off if you drag the pill by accident.',
-  },
   pillPlace: {
     title: 'Where the pill sits',
     body: 'The side of the window the pill was last dragged to, and how far down. Set by '
       + 'dragging the pill on any page; kept on this browser only.',
-  },
-  keepInBrowser: {
-    title: 'Keep queued links in the browser',
-    short: 'A queued link never opens a phone app.',
-    body: 'Some job links are app links rather than web links, and opening one hands the '
-      + 'posting to a phone app, where nothing can be filled. With this on, a link that '
-      + 'has a web address hidden inside it is opened at that address instead, and one '
-      + 'with no web address at all is not opened.',
-    when: 'Turn it off only if you would rather finish those applications in the app.',
-  },
-  queueTurnsOn: {
-    title: 'Turn filling on for a queue',
-    short: 'Starting a queue while filling is paused turns it on until the queue is over.',
-    body: 'If the on/off switch is off when you start a queue, starting it turns the switch '
-      + 'on, so the queue’s tabs are filled. Once the queue is over — it ran out, or you '
-      + 'stopped it — and the last tab it opened has closed, an employer’s form opened from '
-      + 'one included, the switch goes back off. If it was already on, it is left on.',
-    when: 'Turn it off if a paused extension should stay paused, queue or not.',
-  },
-  queueKeepsGroup: {
-    title: 'Keep the queue in its tab group',
-    short: 'Postings open in the tab group the queue is in.',
-    body: 'Start a queue from a tab that is in a tab group, or put the queue’s tabs into one '
-      + 'while it runs, and every posting it opens after that joins the same group. Moving '
-      + 'one tab out changes nothing; move them all and the queue goes with them. The '
-      + 'browser removes a group when its last tab closes, so if you close the only tab in '
-      + 'it, the next posting opens outside any group.',
-    when: 'Turn it off to have postings open as ordinary tabs.',
-  },
-  openInSameGroup: {
-    title: 'Open pages in the same tab group',
-    short: 'A page the extension opens joins the tab group you opened it from.',
-    body: 'Open Queue or Options from the popup, or Options from the menu beside a box, and '
-      + 'the page opens in the tab group of the tab you were on. Options goes to the '
-      + 'Options tab already in that group, if there is one. The postings that Open all new '
-      + 'opens join the group of the tab you pressed it in. From a tab in no group, nothing '
-      + 'changes. The queue’s own postings have a setting of their own.',
-    when: 'Turn it off to have these pages open outside your tab groups.',
-  },
-  openedTabsFinish: {
-    title: 'Closing an opened posting marks it done',
-    short: 'A tab that Open all new opened marks its posting done when you close it.',
-    body: 'Postings → Open all new opens each waiting posting in a tab of its own, outside '
-      + 'the queue. With this on, closing one of those tabs marks its posting done, just as '
-      + 'closing a queue tab does. The Undo beside Open all new closes the tabs it opened '
-      + 'without marking anything done, and sets back to New any you had already closed.',
-    when: 'Turn it off to mark those postings done yourself.',
-  },
-  markStalePostings: {
-    title: 'Set older batches apart',
-    short: 'Done postings in batches older than your latest queue’s are shown as Stale.',
-    body: 'Starting a queue on a batch draws a line. Done postings in that batch, or a newer '
-      + 'one, are Done; done postings in older batches are Stale, with a filter of their own. '
-      + 'Nothing about a posting changes — it is only how the list is shown — and Remove '
-      + 'stale clears them out in one press, with an Undo.',
-    when: 'Turn it off to see every finished posting as Done.',
   },
   sessionBatchSize: {
     title: 'Tabs at once',
@@ -280,15 +133,6 @@ export const SETTINGS_HELP: Record<keyof Settings, HelpEntry> = {
       + 'carries on with the batch Start would offer next — the newest other batch with '
       + 'postings waiting — instead of ending.',
     when: 'Turn it on to work through everything waiting in one go.',
-  },
-  addToTodaysBatch: {
-    title: 'Add links to today’s batch',
-    short: 'Links you add join the batch you began today, else they begin a new one.',
-    body: 'When you open Options, Add to starts on the newest batch you began today that still '
-      + 'has postings waiting. With this off it starts on New batch on every visit. Either way, '
-      + 'once an add begins a batch, the links you add after it join that batch until you '
-      + 'leave the page, and a batch you pick in Add to holds the same way.',
-    when: 'Turn it off to start a fresh batch every time you come back to add links.',
   },
   modalLayout: {
     title: 'Card size & position',
@@ -646,7 +490,9 @@ export const CONCEPT_HELP: Record<ConceptKey, HelpEntry> = {
       + 'in the batch. Stop it from a queue tab’s chip, the review card, the popup or here: '
       + 'Stop closes the tabs the queue opened and opens nothing more, and their postings stay '
       + 'waiting — anything half typed on those pages is lost. A form you opened from one of '
-      + 'them stays open. Start the batch again and it carries on, its count where it was.',
+      + 'them stays open. Start the batch again and it carries on, its count where it was. If '
+      + 'filling is switched off, a queue switches it on until it is over. Started from a tab '
+      + 'group, it opens its postings in that group.',
     when: 'A queue left running is remembered across a browser restart, but it does not '
       + 're-open anything on its own: press Stop and then Start to pick it up.',
   },

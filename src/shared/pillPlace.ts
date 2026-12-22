@@ -9,8 +9,6 @@
  * (bottom-right on a desktop, bottom-centre on a phone).
  */
 
-import type { Settings } from './types';
-
 export interface PillPlace {
   side: 'left' | 'right';
   /** The pill's centre as a fraction of the window's height, 0 (top) to 1 (bottom). */
@@ -55,17 +53,4 @@ export function normalizePillPlace(raw: unknown): PillPlace | null {
   if (side !== 'left' && side !== 'right') return null;
   if (typeof y !== 'number' || !Number.isFinite(y)) return null;
   return { side, y: clamp01(y) };
-}
-
-/**
- * Whether the pill can be moved, and where it is. The one reader of
- * `settings.movablePill`: off, the pill is not draggable and the stored place is
- * ignored — it is back in its corner, and turning the setting on brings it back.
- */
-export function pillPlacement(settings: Pick<Settings, 'movablePill' | 'pillPlace'>): {
-  movable: boolean;
-  place: PillPlace | null;
-} {
-  if (!settings.movablePill) return { movable: false, place: null };
-  return { movable: true, place: normalizePillPlace(settings.pillPlace) };
 }

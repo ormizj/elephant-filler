@@ -25,7 +25,7 @@
  */
 
 import { QUEUE_SESSION_KEY, type QueueTabState, type SessionState } from '../shared/messages';
-import type { JobUrlEntry, Settings } from '../shared/types';
+import type { JobUrlEntry } from '../shared/types';
 import {
   getJobUrls, getQueueChoices, getSettings, mutateJobUrls, setFillingOn, setRunBatch,
 } from '../shared/storage';
@@ -33,7 +33,7 @@ import { batchOf, finishOnClose, recordStatus, statusForUrl, unfinish } from '..
 import { batchProgress, nextToOpen } from '../shared/queue';
 import { batchSummaries, carryOnBatch, nextRunBatch } from '../shared/batches';
 import { batchName } from '../shared/labels';
-import { navigableUrl } from '../shared/appLink';
+import { webUrl } from '../shared/appLink';
 import { DEFAULT_SETTINGS } from '../shared/defaults';
 import { groupToOpenIn, joinGroup, liveGroup, NO_GROUP, type TabGroup } from './tabGroup';
 
@@ -72,7 +72,7 @@ const GROUP_KEY = 'queueGroup';
 /**
  * Tabs Postings → Open all new opened (tab id → url): no queue, no slots — but
  * closing one finishes its posting, as closing a queue tab does
- * (`finishesOpenedTabs`), and that run's Undo closes them without finishing any.
+ * and that run's Undo closes them without finishing any.
  */
 const OPENED_KEY = 'openedTabs';
 
@@ -89,7 +89,7 @@ interface SessionRecord {
   opened?: string[];
   /**
    * The on/off switch was off when this session started, and the session turned
-   * it on (`queueTurnsOn`): turn it back off once the queue is over. Absent when
+   * it on: turn it back off once the queue is over. Absent when
    * the switch was already on — then nothing is restored. Kept here, in
    * `chrome.storage.local`, so a worker restart mid-queue does not forget it.
    */
@@ -246,12 +246,11 @@ function serialize(fn: () => Promise<void>): Promise<void> {
  * Open one queued posting, or nothing when its URL would leave the browser.
  *
  * The check is here rather than in `urlImport.ts` on purpose: the job database is
- * data and `keepInBrowser` is behaviour, so filtering on the way in would destroy
- * a URL that turning the setting off ought to bring back. An `intent://` entry
- * that carries a web address is opened at that address.
+ * data, and filtering on the way in would destroy it. Only `http(s)` is ever opened
+ * (`webUrl`): an `intent://` entry that carries a web address is opened at that address.
  */
-async function openJobTab(url: string, keepInBrowser: boolean, windowId?: number): Promise<chrome.tabs.Tab | undefined> {
-  const target = navigableUrl(url, undefined, keepInBrowser);
+async function openJobTab(url: string, windowId?: number): Promise<chrome.tabs.Tab | undefined> {
+  const target = webUrl(url);
   if (!target) {
     console.warn(LOG, 'not opening a posting that hands off to an app —', url);
     return undefined;
@@ -263,11 +262,9 @@ async function openJobTab(url: string, keepInBrowser: boolean, windowId?: number
 }
 
 /**
- * The group the next queue tab joins, and the window it is in. The one place
- * `queueKeepsGroup` is read.
+ * The group the next queue tab joins, and the window it is in.
  */
-async function queueGroup(settings: Pick<Settings, 'queueKeepsGroup'>): Promise<TabGroup | undefined> {
-  if (!settings.queueKeepsGroup) return undefined;
+async function queueGroup(): Promise<TabGroup | undefined> {
   return liveGroup(await getGroup());
 }
 
@@ -290,14 +287,6 @@ export async function onTabGrouped(tabId: number, groupId: number): Promise<void
     if (members.some((t) => t.id !== tabId && String(t.id) in tabs)) return;
   }
   await setGroup(groupId);
-}
-
-/**
- * Whether starting a queue turns the switch on. The one place `queueTurnsOn` is
- * read: only when it is on, and only when the switch is actually off.
- */
-export function fillingForQueue(settings: Pick<Settings, 'queueTurnsOn' | 'fillAutomatically'>): boolean {
-  return settings.queueTurnsOn && !settings.fillAutomatically;
 }
 
 /**
@@ -375,13 +364,12 @@ async function topUp(): Promise<void> {
   // the next top-up tries it again. Nothing is written to the database here: a
   // posting with a tab on it is still `new` until the user finishes it.
   const opened: string[] = [];
-  const settings = await getSettings();
   for (const url of urls) {
     // A Stop pressed during the stagger opens nothing more — and leaves nothing
     // mapped that it has already closed.
     if (!(await getRecord()).active) break;
-    const group = await queueGroup(settings);
-    const tab = await openJobTab(url, settings.keepInBrowser, group?.windowId);
+    const group = await queueGroup();
+    const tab = await openJobTab(url, group?.windowId);
     if (tab?.id != null) {
       opened.push(url);
       // Recorded per tab, the moment it exists — not once the whole batch has
@@ -423,7 +411,9 @@ export async function startSession(batchSize?: number, batch?: number, groupId =
     if (run === undefined) return sessionState();
     // A fresh start forgets the last session. A stopped one still winding down its
     // tabs owes the switch a restore, and this session inherits that debt.
-    const turnOn = fillingForQueue(settings);
+    // A queue tab that fills nothing is not a queue: a switch that is off goes on for
+    // the queue, and back off once it is over (`restoreFillingIfOver`).
+    const turnOn = !settings.fillAutomatically;
     if (turnOn) await setFillingOn(true);
     if (groupId !== NO_GROUP) await setGroup(groupId);
     // The batch it runs draws the Stale line (`jobView`). Synced, so the other
@@ -526,7 +516,7 @@ export async function onTabClosed(tabId: number): Promise<void> {
     return url;
   });
   if (opened) {
-    if (finishesOpenedTabs(await getSettings())) await finishPostings([opened]);
+    await finishPostings([opened]);
     return;
   }
   const linger = await getLinger();
@@ -616,14 +606,6 @@ export async function sessionState(): Promise<SessionState> {
   };
 }
 
-/**
- * Whether closing a tab Open all new opened finishes its posting. The one place
- * `openedTabsFinish` is read.
- */
-function finishesOpenedTabs(settings: Pick<Settings, 'openedTabsFinish'>): boolean {
-  return settings.openedTabsFinish;
-}
-
 /** The Open all new runs still opening, by their `since`: an Undo stops its own. */
 const openRuns = new Map<number, { cancelled: boolean }>();
 
@@ -640,12 +622,11 @@ export async function openUrls(urls: string[], since: number = Date.now(), from?
   const run = { cancelled: false };
   openRuns.set(since, run);
   try {
-    const settings = await getSettings();
-    const groupId = await groupToOpenIn(settings, from);
+    const groupId = await groupToOpenIn(from);
     for (const url of urls) {
       if (run.cancelled) return;
       const group = await liveGroup(groupId);
-      const tab = await openJobTab(url, settings.keepInBrowser, group?.windowId);
+      const tab = await openJobTab(url, group?.windowId);
       if (tab?.id != null) {
         const id = tab.id;
         // An Undo that landed while this tab was being made closes it here.

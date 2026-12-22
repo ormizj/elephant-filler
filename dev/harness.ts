@@ -385,7 +385,7 @@ function bootModal(): void {
     // `&off=1`: the switch is off — a queue tab keeps its pill, saying Paused.
     ...(params.get('off') === '1' ? { on: false } : {}),
     queue: harnessQueue(),
-    pill: { movable: true, place: harnessPillPlace() },
+    pill: { place: harnessPillPlace() },
   });
 }
 

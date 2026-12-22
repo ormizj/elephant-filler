@@ -4,8 +4,6 @@
  * `tab.groupId`, `tabs.query({ groupId })` — works without the `tabGroups` permission.
  */
 
-import type { Settings } from '../shared/types';
-
 const LOG = '[chromium-filler:tab-group]';
 
 /** Chrome's `TAB_GROUP_ID_NONE`, which lives in an API we have no permission for. */
@@ -43,12 +41,11 @@ export async function joinGroup(tabId: number, group: TabGroup | undefined): Pro
 /**
  * The group a page opened from `tab` belongs in: that tab's own. The popup is no tab,
  * so its presses come with none — then it is the tab in front, the one it was opened
- * over. The one place `openInSameGroup` is read.
+ * over.
  */
 export async function groupToOpenIn(
-  settings: Pick<Settings, 'openInSameGroup'>, tab: chrome.tabs.Tab | undefined,
+  tab: chrome.tabs.Tab | undefined,
 ): Promise<number> {
-  if (!settings.openInSameGroup) return NO_GROUP;
   const from = tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []))[0];
   return from?.groupId ?? NO_GROUP;
 }

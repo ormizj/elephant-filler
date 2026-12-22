@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isAppLink, navigableUrl, webUrl } from './appLink';
+import { isAppLink, webUrl } from './appLink';
 
 const PAGE = 'https://jobs.example.com/postings/123';
 const ATS = 'https://boards.greenhouse.io/acme/jobs/7';
@@ -133,32 +133,5 @@ describe('isAppLink', () => {
     ]) {
       expect(isAppLink(href), String(href)).toBe(false);
     }
-  });
-});
-
-describe('navigableUrl', () => {
-  it('with keepInBrowser on, is exactly webUrl', () => {
-    expect(navigableUrl(intent('acme.com/x', { fallback: ATS }), PAGE, true)).toBe(ATS);
-    expect(navigableUrl('linkedin://jobs/7', PAGE, true)).toBeUndefined();
-    expect(navigableUrl('/apply/9', PAGE, true)).toBe('https://jobs.example.com/apply/9');
-  });
-
-  it('with keepInBrowser off, lets an app scheme through unchanged', () => {
-    // The setting exists for someone who would rather finish in the app, so off
-    // has to mean "hand the link over as the page wrote it".
-    expect(navigableUrl('linkedin://jobs/7', PAGE, false)).toBe('linkedin://jobs/7');
-    const raw = intent('acme.com/x', { fallback: ATS });
-    expect(navigableUrl(raw, PAGE, false)).toBe(raw);
-  });
-
-  it('with keepInBrowser off, still refuses what can never navigate', () => {
-    for (const href of ['mailto:jobs@acme.com', 'javascript:void(0)', '#', '', undefined]) {
-      expect(navigableUrl(href, PAGE, false), String(href)).toBeUndefined();
-    }
-  });
-
-  it('with keepInBrowser off, web URLs behave identically', () => {
-    expect(navigableUrl('/apply/9', PAGE, false)).toBe('https://jobs.example.com/apply/9');
-    expect(navigableUrl(ATS, PAGE, false)).toBe(ATS);
   });
 });

@@ -62,10 +62,6 @@ export interface CollectOptions {
    * times; an input's words do not change between sweeps often enough to pay that.
    */
   known?: WeakMap<Element, Candidate>;
-  /** Read inside web components' shadow roots too (`readWebComponents`). */
-  deep?: boolean;
-  /** Take the dropdowns a site drew: list buttons, and typeaheads as such (`fillDropdowns`). */
-  dropdowns?: boolean;
   /** Take a group of tick boxes as one question (`learnTickBoxes`). Off: left alone. */
   tickGroups?: boolean;
 }
@@ -183,12 +179,12 @@ export function collectCandidates(root: ParentNode, opts: CollectOptions = {}): 
   const out: Candidate[] = [];
   const seenGroups = new Set<HTMLInputElement>();
 
-  const selector = opts.dropdowns ? `${CONTROL_SELECTOR}, ${LIST_BUTTON_SELECTOR}` : CONTROL_SELECTOR;
-  const controls = opts.deep ? deepQueryAll(root, selector) : Array.from(root.querySelectorAll(selector));
+  // Web components' shadow roots included, and the list buttons a site drew.
+  const controls = deepQueryAll(root, `${CONTROL_SELECTOR}, ${LIST_BUTTON_SELECTOR}`);
   for (const node of controls) {
     const el = node as HTMLElement;
     const kind = inputKind(el);
-    if (!kind || (kind === 'listbox' && !opts.dropdowns)) continue;
+    if (!kind) continue;
     if (isExtensionUi(el) || !isUsable(el) || inForbiddenForm(el, visible)) continue;
     // A file input is routinely `display: none` behind a styled "Upload CV" button,
     // and is still the control that takes the file. A restyled radio, tick box or
@@ -243,7 +239,7 @@ export function collectCandidates(root: ParentNode, opts: CollectOptions = {}): 
     out.push({
       el, group, kind: candKind, question: questionText(el, group), parts: signatureParts(el, candKind === 'checkboxes' ? group : undefined),
       ...(shownBy ? { standIn: shownBy } : {}),
-      ...(opts.dropdowns && isCombobox(el) ? { dropdown: true } : {}),
+      ...(isCombobox(el) ? { dropdown: true } : {}),
     });
   }
   return out;
@@ -551,17 +547,6 @@ export interface ClassifyContext {
   host: string;
   /** Fields already holding a live input from an earlier sweep of this page. */
   claimed?: ReadonlySet<FieldId>;
-  /**
-   * Read a phone number split across boxes as its parts (`phoneGroups`). Only `false`
-   * turns it off — `settings.splitPhoneNumbers`, read by the Controller alone.
-   */
-  splitPhones?: boolean;
-  /**
-   * A plain name box asked in Latin letters takes the Latin spelling, when the
-   * profile keeps one (`shared/nameScript.ts`). Only `false` turns it off —
-   * `settings.preferLatinNames`, read by the Controller alone.
-   */
-  latinNames?: boolean;
 }
 
 /**
@@ -627,34 +612,31 @@ export function classify(all: Candidate[], fresh: Candidate[], ctx: ClassifyCont
 
   // 1b. A phone number split across boxes: each box takes its part, before the
   //     heuristics could give the first box the whole number.
-  const splitPhones = ctx.splitPhones !== false;
-  if (splitPhones) {
-    const fresh = new Set(open);
-    const grouped = new Set<Candidate>();
-    const country = fieldValue(ctx.profile, 'country');
-    for (const g of phoneGroups(all)) {
-      // Whole or not at all: half a number in an employer's form is a wrong number.
-      // When the user's number has parts, and one of them has no value or will not
-      // go in its box, the group is reported for the user and none of it is filled.
-      const values = g.roles.map((field) => fieldValue(ctx.profile, field));
-      const goesIn = g.members.map((cand, i) => values[i] !== undefined && fits(cand.el, values[i]!, { field: g.roles[i], country }));
-      const confidence = values.some((v) => v !== undefined) && goesIn.includes(false) ? 'low' : g.confidence;
-      g.members.forEach((cand, i) => {
-        grouped.add(cand);
-        if (!fresh.has(cand)) return;
-        const field = g.roles[i];
-        const question = cand.question.trim() ? undefined : g.question || undefined;
-        if (claimed.has(field)) {
-          result.set(cand, { cand, source: 'none', confidence: 'none', ...(question ? { question } : {}) });
-          return;
-        }
-        result.set(cand, { cand, field, source: 'heuristic', confidence, ...(question ? { question } : {}) });
-        claimed.add(field);
-      });
-    }
-    for (const cand of unknownPartRuns(all, grouped)) {
-      if (fresh.has(cand) && !result.has(cand)) result.set(cand, { cand, source: 'none', confidence: 'none' });
-    }
+  const undecided = new Set(open);
+  const grouped = new Set<Candidate>();
+  const country = fieldValue(ctx.profile, 'country');
+  for (const g of phoneGroups(all)) {
+    // Whole or not at all: half a number in an employer's form is a wrong number.
+    // When the user's number has parts, and one of them has no value or will not
+    // go in its box, the group is reported for the user and none of it is filled.
+    const values = g.roles.map((field) => fieldValue(ctx.profile, field));
+    const goesIn = g.members.map((cand, i) => values[i] !== undefined && fits(cand.el, values[i]!, { field: g.roles[i], country }));
+    const confidence = values.some((v) => v !== undefined) && goesIn.includes(false) ? 'low' : g.confidence;
+    g.members.forEach((cand, i) => {
+      grouped.add(cand);
+      if (!undecided.has(cand)) return;
+      const field = g.roles[i];
+      const question = cand.question.trim() ? undefined : g.question || undefined;
+      if (claimed.has(field)) {
+        result.set(cand, { cand, source: 'none', confidence: 'none', ...(question ? { question } : {}) });
+        return;
+      }
+      result.set(cand, { cand, field, source: 'heuristic', confidence, ...(question ? { question } : {}) });
+      claimed.add(field);
+    });
+  }
+  for (const cand of unknownPartRuns(all, grouped)) {
+    if (undecided.has(cand) && !result.has(cand)) result.set(cand, { cand, source: 'none', confidence: 'none' });
   }
 
   // 2. Heuristics and keywords, scored together.
@@ -667,7 +649,6 @@ export function classify(all: Candidate[], fresh: Candidate[], ctx: ClassifyCont
     if (!HEURISTIC_KINDS.has(cand.kind)) continue;
     const c = contextFor(cand);
     for (const field of TEXT_FIELDS) {
-      if (!splitPhones && isPhonePart(field)) continue;
       const kinds = FIELD_KINDS[field];
       if (kinds && !kinds.includes(cand.kind)) continue;
       const weight = scoreField(c, field);
@@ -686,16 +667,14 @@ export function classify(all: Candidate[], fresh: Candidate[], ctx: ClassifyCont
   //     user keeps one and no box that says "English" took it already. Only a guess
   //     is switched — a lesson or the user's own wording is their word — and only
   //     towards Latin: a local form keeps the name as written, even an empty one.
-  if (ctx.latinNames !== false) {
-    for (const [cand, row] of result) {
-      if (row.source !== 'heuristic' || !row.field || !isNameKey(row.field)) continue;
-      const latin = LATIN_NAME[row.field];
-      if (claimed.has(latin) || fieldValue(ctx.profile, latin) === undefined) continue;
-      if (!isLatinScript(askedIn(cand))) continue;
-      claimed.delete(row.field);
-      claimed.add(latin);
-      result.set(cand, { ...row, field: latin });
-    }
+  for (const [cand, row] of result) {
+    if (row.source !== 'heuristic' || !row.field || !isNameKey(row.field)) continue;
+    const latin = LATIN_NAME[row.field];
+    if (claimed.has(latin) || fieldValue(ctx.profile, latin) === undefined) continue;
+    if (!isLatinScript(askedIn(cand))) continue;
+    claimed.delete(row.field);
+    claimed.add(latin);
+    result.set(cand, { ...row, field: latin });
   }
 
   // 3. Uploads — every *named* input is claimed before the CV's fallback runs, or a

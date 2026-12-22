@@ -4,7 +4,6 @@
  */
 
 import type { Message, MSG } from '../shared/messages';
-import { getSettings } from '../shared/storage';
 import { groupToOpenIn, joinGroup, liveGroup } from './tabGroup';
 
 type OpenOptions = Extract<Message, { type: typeof MSG.OPEN_OPTIONS }>;
@@ -34,7 +33,7 @@ async function optionsTabIn(groupId: number, url: string): Promise<number | unde
 }
 
 export async function openOptions(msg: OpenOptions, from: chrome.tabs.Tab | undefined): Promise<void> {
-  const group = await liveGroup(await groupToOpenIn(await getSettings(), from));
+  const group = await liveGroup(await groupToOpenIn(from));
   const url = chrome.runtime.getURL(PAGE);
   const hash = hashOf(msg);
   // A deep link always opens a page of its own; plain Options goes to the one that is

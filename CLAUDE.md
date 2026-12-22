@@ -189,8 +189,7 @@ fixture holds it, and `styled-controls.html` holds what it must *not* miss.
 Select2, Chosen, bootstrap-select, nice-select…). Its outline and name chip go on
 the stand-in (`markTarget`); a control whose whole region is hidden has none.
 
-**Web components** (`settings.readWebComponents`, on; read only by the Controller):
-`deepDom.ts` reads through open shadow roots, and closed ones on custom elements via
+**Web components**: `deepDom.ts` reads through open shadow roots, and closed ones on custom elements via
 `chrome.dom.openOrClosedShadowRoot`, in page order, never into our own hosts. The
 engine listens for `change` inside each root it finds (`change` is not composed —
 the document never hears it) and observes its mutations, reads an event's real
@@ -234,11 +233,11 @@ took, and calls `onHanded` (the engine's `noteAttached`) *before* dispatching
 the box (`value = ''`) for the next one; reading the box after the dispatch called
 that a failure, so nothing was recorded, the row stayed open, and every `reconsider()`
 (any lesson learned, any storage change in any tab), every Fill again and every
-re-draw sent the CV again. `upload-widget.html?clear=1` holds it (with
-`skipFilesOnForm` off, so the record stands alone).
+re-draw sent the CV again. `upload-widget.html?clear=1` holds it (that
+widget never names the file, so the record stands alone).
 
-**A document waits for the page to be ready for it** (`settings.waitBeforeUploads`, on;
-read only by the Controller). An upload widget may not be ready when the page shows it:
+**A document waits for the page to be ready for it** (the engine's
+`waitBeforeUploads` option exists for the unit tests alone). An upload widget may not be ready when the page shows it:
 Greenhouse's job board sets each file box up with a request made after the form mounts,
 and a CV handed over before it returns failed on the site's side — "Cannot read
 properties of undefined (reading 'uploadFile')" — and, the attach being on record from
@@ -247,7 +246,7 @@ the handover, was never tried again. So `tryFill` holds an upload (`holdUpload`)
 `UPLOAD_MAX_WAIT_MS` (8s, a `settler`); `attachPending` then looks at each one again as
 it is *now* (the user may have attached by hand, the page may show the file). Text
 fields are not held, nor is a field-chip pick; Reset and stop drop what waits.
-`upload-late.html` holds it, and holds the failure with the setting off.
+`upload-late.html` holds it.
 
 **A document goes in with the type its name says, and only where it is accepted**
 (`shared/docType.ts`, pure). A file picked by hand reaches a site with the type the
@@ -262,8 +261,7 @@ it — not even from the field chip; the row says what the box takes ("takes ima
 only, not cv.pdf", `refused`, `refusedUploadText`), and the document is not counted
 as attached, so a box that takes it still gets it. `upload-strict.html` holds both.
 
-**A page that already shows the document has it** (`settings.skipFilesOnForm`, on;
-read only by the Controller). Before attaching into any upload, `pageHas` asks
+**A page that already shows the document has it.** Before attaching into any upload, `pageHas` asks
 `pageShowsFile` (`content/uploads.ts`: the page's text, `aria-label` and `title`,
 our own UI skipped) for the file's name as a whole token (`shared/fileShown.ts`:
 `my_cv.pdf` is not `cv.pdf`). Shown → the document joins `attached` — no box on the
@@ -323,8 +321,7 @@ open, the card's focus restore — passes `preventScroll: true`: a plain `focus(
 scrolled each filled box into view, so a long form loaded and jumped to its last
 (lowest) box. A site may still scroll in its own focus handler or as its dropdown
 opens, so the engine's `write` and `runDropdown` run under `holdScroll`
-(`content/scrollHold.ts`; `settings.holdScrollWhileFilling`, on, read only by the
-Controller): the window's scroll is put back afterwards (`behavior: 'instant'`),
+(`content/scrollHold.ts`): the window's scroll is put back afterwards (`behavior: 'instant'`),
 unless the user wheeled, swiped, pressed or typed meanwhile. The E2E `long-form.html`
 holds both (`?scroll=1` is the site that scrolls).
 
@@ -357,8 +354,8 @@ fill's own rules (`optionFor`/`radioFor` for a select or radio group, normalized
 equality for text — or the same digits for two phone-shaped values, `samePhone`,
 so "+1 (555) 123-4567" is the stored "+1 555 123 4567" but the local number never
 equals the international one — the file name for an upload). `decideLearning`
-(`shared/learning.ts`, pure; `learningPolicy` is the one place `learnFromTyping`,
-`learnTickBoxes` and `learnLongAnswers` are read) applies **one rule: next time, the same question gets what the user left in
+(`shared/learning.ts`, pure; `learningPolicy` is the one place `learnFromTyping`
+and `learnTickBoxes` are read) applies **one rule: next time, the same question gets what the user left in
 it.** In order:
 
 - **nothing** — the switch off, or a box **set aside** by a lesson from an earlier page (`before.setAside`:
@@ -391,7 +388,7 @@ it.** In order:
   waits `GROUP_SETTLE_MS` after the last tick, so three ticks are one "Remembered".
   `fillCheckboxGroup` ticks only when every line names exactly one box, else nothing.
 - **long text** (textarea, contenteditable, >`MAX_REMEMBERED_LENGTH` = 120
-  characters; `learnLongAnswers`, up to `MAX_LONG_ANSWER`) → **create** a `longText`
+  characters, up to `MAX_LONG_ANSWER`) → **create** a `longText`
   answer, or **update** a learned one — **except** an edit of *our* fill of a saved
   long detail (`before.longDetail`: cover letter, additional information, a long field
   the user made), which is that letter tailored for one employer → nothing.
@@ -466,8 +463,7 @@ romanized / transliterated* (`LATIN_MARK`) is the Latin field's outright:
 `FIELD_REQUIRES` keeps the Latin fields out of any box without the mark —
 autocomplete included, so `given-name` alone is the name as written — and
 `FIELD_EXCLUDES` keeps the plain ones out of a box with it. A box that just says
-"First name" is decided in `classify` step 2b (gated by `settings.preferLatinNames`,
-read only by the Controller): a *heuristic* match to a plain name becomes the Latin
+"First name" is decided in `classify` step 2b: a *heuristic* match to a plain name becomes the Latin
 one when the question is in Latin letters (`isLatinScript`; any letter of another
 script makes it not), the profile keeps the Latin spelling, and no box that says
 "English" took it already. **Only towards Latin, never back**: a form asked in
@@ -494,8 +490,8 @@ undefined part is never filled. `fieldValue` computes them
 and `setFieldValue` refuses them, so fill, learning, lessons and the field chip all
 work unchanged; a page can never "save a first answer" into one.
 
-`phoneGroups` (`content/fieldDetect.ts`, step 1b of `classify`, gated by
-`settings.splitPhoneNumbers`, read only by the Controller) finds 2–4 consecutive
+`phoneGroups` (`content/fieldDetect.ts`, step 1b of `classify`)
+finds 2–4 consecutive
 candidates **alone in their container**, with phone words or a dial-code list (a list
 of country names counts as one under phone words), none
 more plainly another field, in a shape `partsFor` knows (code/prefix/short/number by
@@ -526,8 +522,7 @@ names from `Intl.DisplayNames` in English and the page's languages (`pageLocales
 a few aliases (USA, UK, Holland…). `countryOf(text)` fails closed on a word that is
 two countries ("Korea", "Congo").
 
-**Dropdowns a site drew** (`settings.fillDropdowns`, on; read only by the Controller)
-— `shared/widgets.ts` tells them apart: a **typeahead** (`isCombobox`: an input with
+**Dropdowns a site drew** — `shared/widgets.ts` tells them apart: a **typeahead** (`isCombobox`: an input with
 `role=combobox`, `aria-autocomplete`, or a library's class — react-select, MUI
 Autocomplete, Select2's search, vue-select, Choices, Google Places), a candidate of
 its own kind with `dropdown: true`, so its lessons stay as they were; and a **list
@@ -734,8 +729,8 @@ the tabs), `pillQueueText`, `queueStateText(state, batchName)`, `queueCountText`
   `role=tablist` of `.seg-btn`s spanning the section) that shows **one view at a
   time** — Queue: Queue (stats, session, Add to the queue, and the Getting started
   card under the switch) · Postings; Profile: Details · Documents · Answers n;
-  Questions: Also asked as n · Won't fill n; Settings: Behavior · Queue tabs · Review
-  card; Sync: Sync · Backup; Help: How it works · Setting up sync —
+  Questions: Also asked as n · Won't fill n; Settings: Behavior · Review card;
+  Sync: Sync · Backup; Help: How it works · Setting up sync —
   so the way back is the same one press as the way there — a jump row that only went
   down was tried and dropped. Each button's `data-sections` lists its view; the switch
   moves into the view's first section so the folder still joins its tab.
@@ -793,7 +788,7 @@ the tabs), `pillQueueText`, `queueStateText(state, batchName)`, `queueCountText`
   queue opens those), each in a tab of
   its own, without a queue (no slots) — but **closing one finishes its posting**, as a
   queue tab's close does (`openedTabs` in `chrome.storage.session`, beside `queueTabs`;
-  `onTabClosed`; `settings.openedTabsFinish`, on, read only by `finishesOpenedTabs`).
+  `onTabClosed`).
   **Mark done** takes the `new` ones (`markDone` in `jobUrls.ts`) — the running batch's
   too: the queue skips a done posting. **Remove** takes them all: tombstones in one
   `mutateJobUrls` (`deleteUrls`). **Asking** (`asksFirst`): Remove always, naming the
@@ -1109,8 +1104,7 @@ property on `.cf-card`, which would beat the 640px bottom-sheet rules.
 
 The card's `×` **minimizes** to the pill — closing must never destroy the report.
 
-**The pill is a floating button** (`settings.movablePill`, on; read only by
-`pillPlacement` in `shared/pillPlace.ts`, pure): drag it anywhere and, let go, it
+**The pill is a floating button** (`shared/pillPlace.ts`, pure): drag it anywhere and, let go, it
 slides to the nearer **left or right** edge at the height it was dropped
 (`placeFromDrop`), on a desktop and a phone alike. A press that moves less than
 `PILL_DRAG_SLOP` is a press — nothing is captured on the way down, or the click
@@ -1188,8 +1182,7 @@ while it has postings waiting, else the newest that has; `carryOnBatch` is the o
 reader of `settings.queueCarriesOn` (off by default): when the batch drains, carry
 on with the next instead of ending. **Add to** (`shownAddTarget`/`batchForAdd`;
 December 22, 2026) opens on **today's batch** — the newest begun on this local day
-that still takes links (`todaysBatch`) — else New batch; `addTargetPolicy` is the one
-reader of `settings.addToTodaysBatch` (on; off, every visit opens on New batch). On the
+that still takes links (`todaysBatch`) — else New batch. On the
 page, an add that began a batch moves Add to onto it, so the adds after it join, and a
 batch picked there holds the same way — **until the page is left**: the choice is a
 module variable of the Options page (`addPick`), never stored or synced, and a reload
@@ -1225,16 +1218,14 @@ batch)` counts the batch's own postings — waiting, open, done. A batch stopped
 9/60 and started again reads 9/60; yesterday's batch never inflates today's total.
 Idle, the surfaces report the batch Start would run.
 
-**The switch follows the queue** (`settings.queueTurnsOn`, on by default, read
-only in `fillingForQueue`): a fresh `startSession` with `fillAutomatically` off
+**The switch follows the queue**: a fresh `startSession` with `fillAutomatically` off
 turns it on and records `restoreFillingOff`; `restoreFillingIfOver` turns it back
 off once the session is inactive, its last queue tab has closed *and* every
 employer form a Stop left open (`queueLingerTabs`) has closed too — the user may be
 mid-application there, and `pause()` would strip its card and outlines. A resize
 keeps the flag; a switch that was already on is never touched.
 
-**The queue keeps to its tab group** (`settings.queueKeepsGroup`, on by default, read
-only in `queueGroup`): `tabs.create` from the worker opens outside any group, so
+**The queue keeps to its tab group**: `tabs.create` from the worker opens outside any group, so
 `topUp` puts each tab into the one the queue is in — `queueGroup` in
 `chrome.storage.session`, set by a Start pressed in a grouped tab (`sender.tab.groupId`)
 and by `onTabGrouped` (`tabs.onUpdated`) when the user groups the queue's tabs. One
@@ -1245,8 +1236,7 @@ open, ungrouped. A group goes with its last tab, and remaking one with its name 
 colour needs the `tabGroups` permission, which we do not ask for.
 
 **Every other tab the worker opens joins the group it was opened from**
-(`settings.openInSameGroup`, on by default, read only in `groupToOpenIn`;
-`background/tabGroup.ts` holds the group plumbing the queue shares: `liveGroup`,
+(`groupToOpenIn`; `background/tabGroup.ts` holds the group plumbing the queue shares: `liveGroup`,
 `joinGroup`, never fatal). The group is the sender tab's at the press, or — the popup is
 no tab — the one of the tab in front. `openOptions` (`background/openOptions.ts`): a deep
 link opens a new page there; plain Options goes to the Options tab already *in that
@@ -1318,7 +1308,6 @@ field loses nothing once both are updated.
 posting whose batch is older than the batch the latest queue ran (`queue.runBatch`,
 on either browser). Nothing is written to a posting, so `done` stays the user's word
 and no timer assigns anything; before any queue has run nothing is stale.
-`staleBefore` is the one reader of `settings.markStalePostings` (off: no line).
 When a posting was finished is
 `finishedAt`: its latest move into `done`, passing over a `done` logged straight
 after a `deleted` — that is an Undo of a removal, not a finish, so Remove's
@@ -1505,6 +1494,10 @@ deep-links there rather than carrying a copy, and `CONCEPT_HELP.syncClient` says
 
 ## Non-obvious constraints (do not regress)
 
+- **A setting is a real choice, never an off-switch for a fix** (December 2026:
+  sixteen of the Settings tab's twenty-three switches went, `RETIRED_SETTINGS`). Add one
+  only when a sensible person would want it the other way; a fix, or a behaviour whose
+  off side just leaves boxes empty, ships without one.
 - **Never submit.** Nothing in the extension presses a site's submit button, and
   nothing may. Filling is the whole job; the user submits on the site.
 - **No per-site configs.** Everything the extension learns is global and keyed on
@@ -1538,7 +1531,7 @@ deep-links there rather than carrying a copy, and `CONCEPT_HELP.syncClient` says
   and undid the site's Remove. Only "Reset this page" or the field chip passes it.
   The attach counts from the moment the file is handed over (`onHanded`), never from
   what the box holds after the site's handler — widgets empty it. A document the page
-  already shows by name is attached nowhere on it (`skipFilesOnForm`).
+  already shows by name is attached nowhere on it.
 - **The field chip appears only when the user moves into a box** — a press on it
   or its label, or Tab — never on a trusted `focus()` from the site or our fill,
   and only on a form (something recognised in the frame). It is the one control on
@@ -1558,7 +1551,7 @@ deep-links there rather than carrying a copy, and `CONCEPT_HELP.syncClient` says
   (`aria-disabled`, never the `disabled` property, so the press can still explain
   itself) and `nextPosting` refuses.
 - **Closing a queue tab only ever moves `new` → `done`** (`finishOnClose`) — and so
-  does closing a tab Postings → Open opened (`openedTabsFinish`). A
+  does closing a tab Postings → Open opened. A
   child tab finishes nothing. **An Undo that closes tabs unmaps them first**
   (`undoOpen`), like Stop, so its close finishes nothing. **Stop finishes nothing**: it unmaps the queue's tabs
   before closing them, and their postings stay `new`.
@@ -1595,8 +1588,7 @@ deep-links there rather than carrying a copy, and `CONCEPT_HELP.syncClient` says
   refresh: expiry is judged on this machine's clock alone, so Drive is the only
   thing that knows a token has really died.
 - **Only ever hand `http(s)` to the browser.** `shared/appLink.ts` is an
-  **allowlist** and `navigableUrl` is the one place `settings.keepInBrowser` is
-  read; `session.ts`'s two opens go through it. Never re-widen it to a blocklist:
+  **allowlist**, and both of `session.ts`'s opens go through its `webUrl`. Never re-widen it to a blocklist:
   an `intent://` or `linkedin://` link is a valid URL with a host, and on Android
   `chrome.tabs.create` would launch the app — a dead end where nothing can be
   filled. An `intent://` link is rewritten to its `browser_fallback_url`,

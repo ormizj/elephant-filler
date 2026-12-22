@@ -254,7 +254,7 @@ test('SlowBoards: fills the late-injected form + attaches CV, with no config at 
   await expect(page.locator('#last_name')).toHaveValue('Lovelace');
   await expect(page.locator('#email')).toHaveValue('ada@example.com');
   await expect(page.locator('#phone')).toHaveValue('+1 555 123 4567');
-  // Documents wait for the page to be still (`waitBeforeUploads`): poll for it.
+  // Documents wait for the page to be still: poll for it.
   await expect.poll(() => filesIn(page, '#resume-file'), { timeout: 10_000 }).toEqual(['cv.pdf']);
 
   await page.close();
@@ -355,7 +355,7 @@ test('StrictUpload: a CV stored without a type goes in as a PDF, and never into 
  * "Cannot read properties of undefined (reading 'uploadFile')": Greenhouse sets each
  * upload box up with a request made after the form mounts, and a CV handed over before
  * it returns failed on the site's side — and, on record as attached, was never tried
- * again. Documents wait for the page to load and be still (`waitBeforeUploads`).
+ * again. Documents wait for the page to load and be still.
  */
 test('LateUpload: the CV waits until the site can take it', async () => {
   const page = await context.newPage();
@@ -368,18 +368,6 @@ test('LateUpload: the CV waits until the site can take it', async () => {
     });
     expect(counts).toEqual({ failed: 0, uploads: 1 });
   } finally {
-    await page.close();
-  }
-});
-
-test('LateUpload: with the wait off, the site is too early — the failure the wait is for', async () => {
-  await patchSettings({ waitBeforeUploads: false });
-  const page = await context.newPage();
-  try {
-    await page.goto(urlFor('upload-late'));
-    await expect(page.locator('#resume-msg')).toContainText('Cannot read properties of undefined', { timeout: 20_000 });
-  } finally {
-    await patchSettings({ waitBeforeUploads: true });
     await page.close();
   }
 });
@@ -412,19 +400,6 @@ test('LongForm: a site that scrolls each box into view is put back', async () =>
   }
 });
 
-test('LongForm: with the hold off, that site ends at its last box — the jump the hold is for', async () => {
-  await patchSettings({ holdScrollWhileFilling: false });
-  const page = await context.newPage();
-  try {
-    await page.goto(urlFor('long-form-scrolls'));
-    await expect(page.locator('#last_name')).toHaveValue('Lovelace');
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
-  } finally {
-    await patchSettings({ holdScrollWhileFilling: true });
-    await page.close();
-  }
-});
-
 /*
  * The other widget: it takes the file, lists it, and empties the same box. The attach
  * is on record from the moment the file was handed over, so nothing that looks at the
@@ -433,12 +408,10 @@ test('LongForm: with the hold off, that site ends at its last box — the jump t
 test('UploadKit: a box the site empties after taking the CV is not sent it again', async () => {
   const page = await context.newPage();
   const uploads = () => page.evaluate(() => (window as unknown as { __uploads: number }).__uploads);
-  // The page lists the name it took, which `skipFilesOnForm` would also catch: off,
-  // so this holds the attach record on its own.
-  await patchSettings({ skipFilesOnForm: false });
+  // The page never names the file, so this holds the attach record on its own.
   try {
     await page.goto(urlFor('upload-clears'));
-    await expect(page.locator('#uploaded')).toHaveText('cv.pdf', { timeout: 20_000 });
+    await expect(page.locator('#uploaded')).toHaveText('1 file uploaded', { timeout: 20_000 });
     expect(await filesIn(page, '#resume')).toEqual([]);
     expect(await uploads()).toBe(1);
 
@@ -457,7 +430,6 @@ test('UploadKit: a box the site empties after taking the CV is not sent it again
     await page.waitForTimeout(1_500);
     expect(await uploads()).toBe(1);
   } finally {
-    await patchSettings({ skipFilesOnForm: true });
     await resetProfile();
     await page.close();
   }
@@ -1319,7 +1291,7 @@ test('Session: a new queue counts only itself, and turns a paused extension on u
     })),
     ...batchEntries(urls),
   ]);
-  await patchSettings({ fillAutomatically: false, queueTurnsOn: true });
+  await patchSettings({ fillAutomatically: false });
   const switchOn = () => onExtensionPage((page) => page.evaluate(
     async () => ((await chrome.storage.local.get('settings')).settings as { fillAutomatically: boolean }).fillAutomatically,
   ));
@@ -1690,7 +1662,7 @@ test('Options: a settings row keeps its disclosure inside the card', async () =>
     await page.waitForFunction(() => document.body.dataset.ready === '1');
     await page.locator('#tab-settings').click();
 
-    for (const [id, section] of [['open-card-filled', 'settings-section'], ['keep-in-browser', 'queue-settings-section']]) {
+    for (const [id, section] of [['open-card-filled', 'settings-section'], ['learn-typing', 'settings-section']]) {
       await showSection(page, section);
       const row = page.locator(`#${id}`).locator('xpath=ancestor::*[contains(@class,"setrow")][1]');
       await row.locator('.cf-help-btn').click();
@@ -1957,7 +1929,7 @@ test('Options: the `?` is a circle on a mouse, not a 28×44 pill', async () => {
     await page.goto(`chrome-extension://${extId}/src/options/options.html#settings`);
     await page.waitForFunction(() => document.body.dataset.ready === '1');
     // Every view of the tab's section switch, so no `?` is missed for being hidden.
-    for (const section of ['settings-section', 'queue-settings-section', 'panels-section']) {
+    for (const section of ['settings-section', 'panels-section']) {
       await showSection(page, section);
       const help = page.locator(`#${section} .cf-help-btn`);
       await expect(help.first()).toBeVisible({ timeout: 20_000 });
@@ -2726,17 +2698,6 @@ test('Options: Add to keeps adding to the batch a press began, starts on today\'
     await reload();
     await expect(addTo).toHaveValue(today);
     await expect(addTo.locator('option:checked')).toContainText('4 links');
-    // With the setting off, every visit starts on New batch.
-    const setToday = (on: boolean) => page.evaluate(async (v) => {
-      const current = (await chrome.storage.local.get('settings')).settings ?? {};
-      await chrome.storage.local.set({ settings: { ...current, addToTodaysBatch: v } });
-    }, on);
-    await setToday(false);
-    await reload();
-    await expect(addTo).toHaveValue('new');
-    await setToday(true);
-    await reload();
-    await expect(addTo).toHaveValue(today);
 
     // Every posting in it done: the batch is finished, and takes no more links.
     await page.evaluate(async () => {

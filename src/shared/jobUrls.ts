@@ -4,7 +4,7 @@
  * unions. A posting is `new` (waiting) or `done`.
  */
 
-import type { JobLogStatus, JobStatusEvent, JobUrlEntry, JobUrlStats, JobUrlStatus, Settings } from './types';
+import type { JobLogStatus, JobStatusEvent, JobUrlEntry, JobUrlStats, JobUrlStatus } from './types';
 
 /**
  * How far through the flow each status is. There are two statuses now — a
@@ -467,7 +467,7 @@ export function finishedAt(entry: JobUrlEntry): number {
 
 /**
  * How a posting is shown: waiting, done, or **stale** — done in a batch older than
- * the one the latest queue ran (`staleBefore`; 0 = no line, nothing is stale).
+ * the one the latest queue ran (`staleBefore`; 0 = none has, nothing is stale).
  * Stale is a *view* of `done`, never a stored status: the log says only `new` and
  * `done`, the user's own word. When it was finished does not matter — the batch
  * does: a posting finished today in an older batch is that batch's business.
@@ -479,14 +479,6 @@ export function jobView(entry: JobUrlEntry, staleBefore: number): JobView | unde
   if (entry.status === 'new') return 'new';
   if (entry.status !== 'done') return undefined;
   return staleBefore > 0 && batchOf(entry) < staleBefore ? 'stale' : 'done';
-}
-
-/**
- * Where the stale line falls, given the batch the latest queue ran: the one place
- * `settings.markStalePostings` is read. Off, there is no line (0).
- */
-export function staleBefore(settings: Pick<Settings, 'markStalePostings'>, runBatch: number): number {
-  return settings.markStalePostings ? runBatch : 0;
 }
 
 export function jobUrlStats(list: JobUrlEntry[], staleLine = 0): JobUrlStats {

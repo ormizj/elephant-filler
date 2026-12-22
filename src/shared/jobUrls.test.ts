@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   ALL_JOB_STATUSES, addUrls, applyStatus, deleteUrl, finishOnClose, jobUrlStats, makeEntry,
   normalizeEntry, pruneTombstones, recordStatus, removeUrl, statusForUrl, TOMBSTONE_TTL_MS,
-  visibleUrls, lastAddedAt, finishedAt, jobView, staleBefore, deleteUrls, restoreUrls,
+  visibleUrls, lastAddedAt, finishedAt, jobView, deleteUrls, restoreUrls,
   batchOf, joinEvent, markDone, unfinish, RESTORE_GAP_MS,
 } from './jobUrls';
 import { mergeSnapshots, emptySnapshot } from './syncState';
@@ -434,13 +434,6 @@ describe('jobView — Stale is a view of done, never a stored status', () => {
     const removed = deleteUrls(build(), ['a://old'], 3000);
     const [back] = restoreUrls(removed, [{ url: 'a://old', status: 'done' }]);
     expect(jobView(back, 500)).toBe('stale');
-  });
-});
-
-describe('staleBefore — the one reader of markStalePostings', () => {
-  it('draws the line at the batch the latest queue ran, or nowhere when off', () => {
-    expect(staleBefore({ markStalePostings: true }, 500)).toBe(500);
-    expect(staleBefore({ markStalePostings: false }, 500)).toBe(0);
   });
 });
 

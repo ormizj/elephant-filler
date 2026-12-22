@@ -154,28 +154,13 @@ export interface EngineDeps {
   watch?: (cb: () => void) => () => void;
   /** The page's host, for site-pinned lessons. */
   host?: string;
-  /** Read a phone number split across boxes as its parts. Absent: on. */
-  splitPhones?(): boolean;
-  /** Give a plain name box asked in Latin letters the Latin spelling. Absent: on. */
-  latinNames?(): boolean;
-  /** Leave a document the page already shows by name out of every upload. Absent: on. */
-  skipFilesOnForm?(): boolean;
   /**
    * Hold a document back until the page has loaded and been still for a moment
-   * (`UPLOAD_QUIET_MS`). Absent: on.
+   * (`UPLOAD_QUIET_MS`). Absent: on — tests about something else turn it off.
    */
   waitBeforeUploads?(): boolean;
-  /** Read the forms inside web components' shadow roots. Absent: on. */
-  webComponents?(): boolean;
   /** Take a group of tick boxes as one question (while tick boxes are learned). Absent: on. */
   tickGroups?(): boolean;
-  /** Work the dropdowns a site drew — list buttons, typeaheads, datalists. Absent: on. */
-  dropdowns?(): boolean;
-  /**
-   * Put the window's scroll back after each write, when the site scrolled for it and
-   * the user did not scroll meanwhile. Absent: on.
-   */
-  holdScroll?(): boolean;
   /** How long a drawn list may take to open. Injectable for tests. */
   dropdownWaitMs?: number;
   /**
@@ -396,12 +381,11 @@ export class FillEngine {
   }
 
   /**
-   * Hold the window's scroll through one of our writes (`holdScrollWhileFilling`): a
+   * Hold the window's scroll through one of our writes: a
    * site scrolling its box into view on focus, or its dropdown into view on open,
    * would otherwise leave the page at the last box filled. Returns the release.
    */
   private holdScroll(): () => void {
-    if (this.deps.holdScroll?.() === false) return () => {};
     return holdScroll(window, (e) => this.isUser(e));
   }
 
@@ -579,7 +563,7 @@ export class FillEngine {
   /** One pass over the page. Returns how many inputs it had not seen before. */
   sweep(): number {
     this.listenInRoots();
-    const all = collectCandidates(document, { visible: this.deps.visible, known: this.candidates, deep: this.deep, dropdowns: this.dropdowns, tickGroups: this.tickGroups });
+    const all = collectCandidates(document, { visible: this.deps.visible, known: this.candidates, tickGroups: this.tickGroups });
     for (const c of all) this.remember(c);
     const fresh = all.filter((c) => !this.seen.has(c.el));
     const first = !this.swept;
@@ -594,8 +578,6 @@ export class FillEngine {
       lessons: this.deps.lessons(),
       host: this.host,
       claimed: this.liveClaims(),
-      splitPhones: this.deps.splitPhones?.() !== false,
-      latinNames: this.deps.latinNames?.() !== false,
     });
 
     const added: Entry[] = [];
@@ -674,23 +656,13 @@ export class FillEngine {
     return this.deps.tickGroups?.() !== false;
   }
 
-  /** Whether to work the dropdowns a site drew (`fillDropdowns`). */
-  private get dropdowns(): boolean {
-    return this.deps.dropdowns?.() !== false;
-  }
-
-  /** Whether to read inside web components (`readWebComponents`). */
-  private get deep(): boolean {
-    return this.deps.webComponents?.() !== false;
-  }
-
   /**
    * Listen inside every web component's shadow root found so far: its `change`
    * (not composed — the document never hears it) and its mutations (not the
    * document's). Found as sweeps find them; detached on stop.
    */
   private listenInRoots(): void {
-    if (!this.started || !this.deep) return;
+    if (!this.started) return;
     for (const root of shadowRoots(document)) {
       if (this.roots.has(root)) continue;
       root.addEventListener('change', this.onUserInput, true);
@@ -822,7 +794,6 @@ export class FillEngine {
    */
   private pageHas(field: FieldId): boolean {
     if (this.attached.has(field)) return true;
-    if (this.deps.skipFilesOnForm?.() === false) return false;
     const name = this.docName(field);
     if (!name || !pageShowsFile(document, name)) return false;
     this.attached.add(field);
@@ -967,7 +938,7 @@ export class FillEngine {
     if (cand.kind === 'radio') return fillRadioGroup(cand.group ?? [el as HTMLInputElement], value);
     if (cand.kind === 'checkbox') return fillCheckbox(el as HTMLInputElement, value);
     if (cand.kind === 'checkboxes') return fillCheckboxGroup(cand.group ?? [], value);
-    return fillTextField(el, value, { field, country: fieldValue(profile, 'country'), lists: this.dropdowns });
+    return fillTextField(el, value, { field, country: fieldValue(profile, 'country') });
   }
 
   private entry(id: string): Entry | undefined {
@@ -986,7 +957,7 @@ export class FillEngine {
   private ensureEntry(el: HTMLElement): Entry | undefined {
     const existing = this.entryForElement(el);
     if (existing) return existing;
-    const all = collectCandidates(document, { visible: () => true, known: this.candidates, deep: this.deep, dropdowns: this.dropdowns, tickGroups: this.tickGroups });
+    const all = collectCandidates(document, { visible: () => true, known: this.candidates, tickGroups: this.tickGroups });
     const cand = all.find((c) => c.el === el || c.group?.includes(el as HTMLInputElement));
     if (!cand) return undefined;
     this.remember(cand);
@@ -1027,7 +998,7 @@ export class FillEngine {
 
   /** Every candidate on the page — the set a new lesson's signature must be unique in. */
   allCandidates(): Candidate[] {
-    return collectCandidates(document, { visible: () => true, known: this.candidates, deep: this.deep, dropdowns: this.dropdowns, tickGroups: this.tickGroups });
+    return collectCandidates(document, { visible: () => true, known: this.candidates, tickGroups: this.tickGroups });
   }
 
   /**
@@ -1211,8 +1182,6 @@ export class FillEngine {
       lessons: this.deps.lessons(),
       host: this.host,
       claimed: new Set(this.entries.filter((e) => e.row.filled && e.row.field).map((e) => e.row.field!)),
-      splitPhones: this.deps.splitPhones?.() !== false,
-      latinNames: this.deps.latinNames?.() !== false,
     });
     for (const res of results) {
       const entry = live.find((e) => e.cand.el === res.cand.el)!;

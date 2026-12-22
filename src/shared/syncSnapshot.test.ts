@@ -112,6 +112,15 @@ describe('buildSnapshot / applySnapshot', () => {
     expect(await getStamps('profile')).toEqual({ 'profile.values.city': T - 1000 });
   });
 
+  it('ignores a retired setting an older peer still syncs, and hands it back unchanged', async () => {
+    // This browser chose it once too, so it holds a stamp for a setting it no longer has.
+    await chrome.storage.local.set({ settingsStamps: { 'settings.keepInBrowser': T - 1000 } });
+    const theirs = { 'settings.keepInBrowser': { at: T - 1000, value: false } };
+    const back = await mergeIntoLocal({ ...emptySnapshot(), state: theirs });
+    expect(back.state).toEqual(theirs);
+    expect(await getSettings()).not.toHaveProperty('keepInBrowser');
+  });
+
   it('a newer edit here survives a sync with an older one there', async () => {
     await saveProfile({ values: { city: 'Oslo' }, keywords: {}, customFields: [] });
     await mergeIntoLocal({ ...emptySnapshot(), state: { 'profile.values.city': { at: T - 1, value: 'Bergen' } } });

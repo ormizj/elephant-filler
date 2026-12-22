@@ -7,7 +7,7 @@
  * (`batchOf`), so batches sync with the job list and an emptied one is simply gone.
  *
  *   adding      links go into the "Add to" batch (`shownAddTarget`): today's batch,
- *               else a new one (`addTargetPolicy`); on the page, the batch an add
+ *               else a new one; on the page, the batch an add
  *               began or one the user picks sticks until the page is left;
  *               a finished batch — nothing waiting — takes no more (`addableBatches`)
  *   Start       runs one batch: the one last run while it has anything waiting,
@@ -59,7 +59,7 @@ export type BatchState = 'running' | 'started' | 'fresh' | 'finished' | 'stale';
 export interface BatchStateContext {
   /** The batch a running queue has; undefined while idle. */
   running?: number;
-  /** Where the stale line falls (`staleBefore`); 0: no line. */
+  /** Where the stale line falls: the batch the latest queue ran. 0: none has. */
   staleLine: number;
 }
 
@@ -197,30 +197,16 @@ export function todaysBatch(list: JobUrlEntry[], now: number): number | undefine
 }
 
 /**
- * Where Add to starts when the page opens: today's batch, else a new one. The one
- * reader of `settings.addToTodaysBatch` — off, every visit starts a new batch.
- */
-export function addTargetPolicy(
-  settings: Pick<Settings, 'addToTodaysBatch'>,
-  list: JobUrlEntry[],
-  now: number,
-): AddTarget {
-  if (!settings.addToTodaysBatch) return 'new';
-  return todaysBatch(list, now) ?? 'new';
-}
-
-/**
  * What Add to shows: the choice made on this visit to the page (`pick` — a batch
- * picked, or the one an add began), else the rule. A picked batch that has finished
+ * picked, or the one an add began), else the rule: today's batch, or a new one. A picked batch that has finished
  * reads as New batch. Nothing is stored: a reload goes back to the rule.
  */
 export function shownAddTarget(
   pick: AddTarget | undefined,
   list: JobUrlEntry[],
   now: number,
-  settings: Pick<Settings, 'addToTodaysBatch'>,
 ): AddTarget {
-  if (pick === undefined) return addTargetPolicy(settings, list, now);
+  if (pick === undefined) return todaysBatch(list, now) ?? 'new';
   if (pick === 'new') return 'new';
   return resolveAddTarget(pick, list);
 }

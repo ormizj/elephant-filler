@@ -10,7 +10,7 @@
 
 import { DEFAULT_PROFILE, DEFAULT_SETTINGS } from './defaults';
 import { DOC_KEYS } from './cvStore';
-import { QUEUE_ADD_KEY, QUEUE_RUN_KEY, STAMP_KEYS, normalizeProfile, saveJobUrls } from './storage';
+import { QUEUE_RUN_KEY, STAMP_KEYS, normalizeProfile, saveJobUrls } from './storage';
 import { normalizeEntry, pruneTombstones, TOMBSTONE_TTL_MS } from './jobUrls';
 import {
   SYNC_SCHEMA, isSupportedSnapshot, mergeSnapshots, upgradeSnapshot, type Snapshot,
@@ -52,7 +52,7 @@ interface Local {
 
 async function readLocal(): Promise<Local> {
   const raw = await chrome.storage.local.get([
-    'jobUrls', 'profile', 'lessons', 'settings', QUEUE_RUN_KEY, QUEUE_ADD_KEY,
+    'jobUrls', 'profile', 'lessons', 'settings', QUEUE_RUN_KEY,
     ...DOC_KINDS.map((k) => DOC_KEYS[k]),
     ...STAMP_DOMAINS.map((d) => STAMP_KEYS[d]),
   ]);
@@ -72,7 +72,6 @@ async function readLocal(): Promise<Local> {
       docs,
       queue: {
         ...(typeof raw[QUEUE_RUN_KEY] === 'number' ? { runBatch: raw[QUEUE_RUN_KEY] as number } : {}),
-        ...(typeof raw[QUEUE_ADD_KEY] === 'number' ? { addTarget: raw[QUEUE_ADD_KEY] as number } : {}),
       },
     },
     stamps,
@@ -164,11 +163,9 @@ export async function applySnapshot(snapshot: Snapshot, now: number = Date.now()
   });
   const queue = device.queue ?? {};
   if (queue.runBatch) await chrome.storage.local.set({ [QUEUE_RUN_KEY]: queue.runBatch });
-  if (queue.addTarget) await chrome.storage.local.set({ [QUEUE_ADD_KEY]: queue.addTarget });
   const gone = [
     ...DOC_KINDS.filter((k) => !device.docs[k]).map((k) => DOC_KEYS[k]),
     ...(queue.runBatch ? [] : [QUEUE_RUN_KEY]),
-    ...(queue.addTarget ? [] : [QUEUE_ADD_KEY]),
   ];
   if (gone.length) await chrome.storage.local.remove(gone);
 

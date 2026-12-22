@@ -176,15 +176,12 @@ export async function setFillingOn(on: boolean): Promise<void> {
 
 /** The batch the latest queue ran (`QueueChoices.runBatch`); absent: none yet. */
 export const QUEUE_RUN_KEY = 'queueRunBatch';
-/** The batch new links go into (`QueueChoices.addTarget`); absent: a new batch. */
-export const QUEUE_ADD_KEY = 'queueAddTarget';
 
 /** The queue's synced choices, as this browser holds them. */
 export async function getQueueChoices(): Promise<QueueChoices> {
-  const raw = await chrome.storage.local.get([QUEUE_RUN_KEY, QUEUE_ADD_KEY]);
+  const raw = await chrome.storage.local.get([QUEUE_RUN_KEY]);
   const out: QueueChoices = {};
   if (typeof raw[QUEUE_RUN_KEY] === 'number') out.runBatch = raw[QUEUE_RUN_KEY] as number;
-  if (typeof raw[QUEUE_ADD_KEY] === 'number') out.addTarget = raw[QUEUE_ADD_KEY] as number;
   return out;
 }
 
@@ -202,11 +199,6 @@ async function setQueueChoice(key: string, field: keyof QueueChoices, value: num
 /** The batch a queue starts on: the line Stale is drawn at. */
 export function setRunBatch(batch: number): Promise<void> {
   return setQueueChoice(QUEUE_RUN_KEY, 'runBatch', batch);
-}
-
-/** Where the next links go: a batch, or `undefined` for a new one. */
-export function setAddTarget(batch: number | undefined): Promise<void> {
-  return setQueueChoice(QUEUE_ADD_KEY, 'addTarget', batch);
 }
 
 export async function getJobUrls(): Promise<JobUrlEntry[]> {
@@ -252,7 +244,9 @@ export const RETIRED_SETTINGS = [
  * Run on update. Written raw — removing a key no build syncs is not an edit to date.
  */
 export async function dropRetiredKeys(): Promise<void> {
-  await chrome.storage.local.remove(['jobDetails', 'siteConfigs', 'deletedSiteConfigs', 'typedAnswers', 'queueBatch']);
+  await chrome.storage.local.remove(['jobDetails', 'siteConfigs', 'deletedSiteConfigs', 'typedAnswers', 'queueBatch',
+    // Add to's choice, stored and synced until 0.5.6; it now lives on the page.
+    'queueAddTarget']);
   const raw = await chrome.storage.local.get(KEYS.settings);
   const settings = raw[KEYS.settings] as Record<string, unknown> | undefined;
   if (!settings || !RETIRED_SETTINGS.some((k) => k in settings)) return;

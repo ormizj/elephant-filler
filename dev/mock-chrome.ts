@@ -72,7 +72,7 @@ function seedIfEmpty(): void {
   const all = readAll();
   // Versioned: bump it whenever the seed's shape changes, or a browser that ran the
   // harness before keeps the old store and shows none of the new data.
-  const mode = FRESH ? 'fresh' : LONG ? 'long-v2' : 'full-v13';
+  const mode = FRESH ? 'fresh' : LONG ? 'long-v2' : 'full-v14';
   // Keyed on the mode, not on a bare flag: the two share one localStorage, so
   // `?state=fresh` would otherwise inherit whatever the last page seeded — and
   // the page after it would inherit the empty store.
@@ -109,9 +109,8 @@ function seedIfEmpty(): void {
     // which is the part of the UI most worth iterating on.
     jobUrls: seedJobUrls(),
     // The latest queue ran the middle batch (so the oldest one's done are Stale),
-    // and the links since then went into the newest, which Add to still points at.
+    // and the links since then went into the newest — today's, where Add to starts.
     queueRunBatch: BATCH_RUN,
-    queueAddTarget: BATCH_NEW,
     settings: DEFAULT_SETTINGS,
     // A cover-letter file and no CV: Options then shows a held document (with
     // Preview · Download) and an empty one, and the checklist keeps its open step.
@@ -190,13 +189,13 @@ const HOUR = 3600_000;
 /**
  * Four batches, one in each state the batch cards draw: six days ago (all done —
  * Stale), yesterday (the queue's — In progress, or Running with `?queue=running`),
- * ten hours ago (all done, newer than the run — Finished), three hours ago (Not
- * started).
+ * ten hours ago (all done, newer than the run — Finished), and today (Not started
+ * — three hours ago, kept on today's date: Add to starts on today's batch).
  */
 const BATCH_OLD = Date.now() - 6 * 24 * HOUR;
 const BATCH_RUN = Date.now() - 26 * HOUR;
 const BATCH_DONE = Date.now() - 10 * HOUR;
-const BATCH_NEW = Date.now() - 3 * HOUR;
+const BATCH_NEW = Math.max(new Date().setHours(0, 1, 0, 0), Date.now() - 3 * HOUR);
 
 /**
  * Sixteen postings in four batches — what Start, Add to and the Batch lists of
@@ -333,7 +332,7 @@ function startQueue(batch?: number): void {
   sessionActive = true;
   sessionRun = run;
   openUrls = [];
-  writeAll({ ...readAll(), queueRunBatch: run, queueAddTarget: undefined });
+  writeAll({ ...readAll(), queueRunBatch: run });
   topUp();
 }
 

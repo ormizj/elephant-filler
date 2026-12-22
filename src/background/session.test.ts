@@ -11,7 +11,7 @@ import {
   undoOpen, urlForTab,
 } from './session';
 import { addUrls, deleteUrls } from '../shared/jobUrls';
-import { getJobUrls, getQueueChoices, getSettings, saveJobUrls, saveSettings, setAddTarget } from '../shared/storage';
+import { getJobUrls, getQueueChoices, getSettings, saveJobUrls, saveSettings } from '../shared/storage';
 import type { JobLogStatus } from '../shared/types';
 import { closeTab, openTabs, resetChromeMock } from '../../test/setup';
 
@@ -76,16 +76,14 @@ describe('startSession — the first window', () => {
     expect(state.progress.queued).toBe(3);
   });
 
-  it('records the batch it runs — synced — and points Add to at a new batch', async () => {
+  it('records the batch it runs — synced', async () => {
     await seed(5);
-    await setAddTarget(1000);
     expect((await getQueueChoices()).runBatch).toBeUndefined();
     vi.setSystemTime(1_000_000);
     await settled(startSession(2));
     expect(await getQueueChoices()).toEqual({ runBatch: 1000 });
     const stamps = (await chrome.storage.local.get('queueStamps')).queueStamps as Record<string, number>;
     expect(stamps['queue.runBatch']).toBe(1_000_000);
-    expect(stamps['queue.addTarget']).toBe(1_000_000);
   });
 
   it('a resize keeps the batch it runs', async () => {

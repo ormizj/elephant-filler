@@ -53,8 +53,6 @@ export interface QueueChoices {
    * postings in an older batch are stale (`jobView`). Absent: no queue has run.
    */
   runBatch?: number;
-  /** The batch new links go into ("Add to"). Absent: a new batch. */
-  addTarget?: number;
 }
 
 /**
@@ -101,8 +99,6 @@ const SETTING = 'settings.';
 const DOC = 'doc.';
 /** The batch the latest queue ran: the newest start wins the register. */
 export const QUEUE_RUN_UNIT = 'queue.runBatch';
-/** The batch new links go into. */
-export const QUEUE_ADD_UNIT = 'queue.addTarget';
 
 export function unitDomain(key: string): SyncDomain | undefined {
   if (key.startsWith(VALUE)) return 'profile';
@@ -111,7 +107,7 @@ export function unitDomain(key: string): SyncDomain | undefined {
   if (key.startsWith(LESSON)) return 'lessons';
   if (key.startsWith(SETTING)) return 'settings';
   // The queue's choices belong with the postings they are about.
-  if (key === QUEUE_RUN_UNIT || key === QUEUE_ADD_UNIT) return 'jobs';
+  if (key === QUEUE_RUN_UNIT) return 'jobs';
   if (key === `${DOC}resume`) return 'resume';
   if (key === `${DOC}coverLetter`) return 'coverLetter';
   return undefined;
@@ -167,7 +163,6 @@ export function docUnits(docs: DeviceState['docs']): Record<string, unknown> {
 export function queueUnits(queue: QueueChoices | undefined): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (queue?.runBatch) out[QUEUE_RUN_UNIT] = queue.runBatch;
-  if (queue?.addTarget) out[QUEUE_ADD_UNIT] = queue.addTarget;
   return out;
 }
 
@@ -301,7 +296,6 @@ export function fromUnits(units: UnitMap, local: DeviceState): { state: DeviceSt
       if ((SYNCED_SETTINGS as string[]).includes(k)) settings[k] = value;
     } else if (key.startsWith(DOC)) docs[key.slice(DOC.length) as DocKind] = value as StoredDoc;
     else if (key === QUEUE_RUN_UNIT && typeof value === 'number') queue.runBatch = value;
-    else if (key === QUEUE_ADD_UNIT && typeof value === 'number') queue.addTarget = value;
   }
 
   return {

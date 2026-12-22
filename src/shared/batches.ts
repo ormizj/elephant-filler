@@ -1,13 +1,14 @@
 /**
  * The queue's batches — pure.
  *
- * A batch is a round of postings: the links added between one queue start and the
- * next, unless the user chose otherwise. Nothing describes a batch but its
+ * A batch is a round of postings: the links added on one day, unless the user
+ * chose otherwise. Nothing describes a batch but its
  * postings: its id is the time of its first add, and each posting knows its own
  * (`batchOf`), so batches sync with the job list and an emptied one is simply gone.
  *
- *   adding      links go into the "Add to" batch (`resolveAddTarget`): a new one
- *               after a queue start, then that one, or an older one the user picks;
+ *   adding      links go into the "Add to" batch (`shownAddTarget`): today's batch,
+ *               else a new one (`addTargetPolicy`); on the page, the batch an add
+ *               began or one the user picks sticks until the page is left;
  *               a finished batch — nothing waiting — takes no more (`addableBatches`)
  *   Start       runs one batch: the one last run while it has anything waiting,
  *               else the newest that has (`nextRunBatch`)
@@ -177,4 +178,45 @@ export function resolveAddTarget(stored: number | null | undefined, list: JobUrl
 /** The batch an add made at `now` goes into: the one chosen, or a new one dated now. */
 export function batchForAdd(target: AddTarget, now: number): number {
   return target === 'new' ? now : target;
+}
+
+/** Two times on the same local calendar day. */
+export function sameDay(a: number, b: number): boolean {
+  const x = new Date(a);
+  const y = new Date(b);
+  return x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
+}
+
+/** The newest batch begun on `now`'s day that still takes links; undefined: none. */
+export function todaysBatch(list: JobUrlEntry[], now: number): number | undefined {
+  return addableBatches(list).find((b) => sameDay(b.id, now))?.id;
+}
+
+/**
+ * Where Add to starts when the page opens: today's batch, else a new one. The one
+ * reader of `settings.addToTodaysBatch` — off, every visit starts a new batch.
+ */
+export function addTargetPolicy(
+  settings: Pick<Settings, 'addToTodaysBatch'>,
+  list: JobUrlEntry[],
+  now: number,
+): AddTarget {
+  if (!settings.addToTodaysBatch) return 'new';
+  return todaysBatch(list, now) ?? 'new';
+}
+
+/**
+ * What Add to shows: the choice made on this visit to the page (`pick` — a batch
+ * picked, or the one an add began), else the rule. A picked batch that has finished
+ * reads as New batch. Nothing is stored: a reload goes back to the rule.
+ */
+export function shownAddTarget(
+  pick: AddTarget | undefined,
+  list: JobUrlEntry[],
+  now: number,
+  settings: Pick<Settings, 'addToTodaysBatch'>,
+): AddTarget {
+  if (pick === undefined) return addTargetPolicy(settings, list, now);
+  if (pick === 'new') return 'new';
+  return resolveAddTarget(pick, list);
 }

@@ -491,6 +491,12 @@ export interface Settings {
    */
   queueCarriesOn: boolean;
   /**
+   * Add to starts on the batch begun today, while it still takes links, instead of
+   * a new batch. Either way an add's batch and a pick stick while the Options page
+   * stays open. Read only by `addTargetPolicy`.
+   */
+  addToTodaysBatch: boolean;
+  /**
    * Starting a queue while the switch (`fillAutomatically`) is off turns it on for
    * the queue, and back off once the queue is over — it ended, and the last tab it
    * opened (an employer's form opened from one included) has closed. A queue tab that fills nothing is not a queue. The switch is

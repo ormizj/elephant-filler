@@ -30,7 +30,7 @@ assertion. New MCP servers load on Claude Code restart.
 For UI work also start `npm run dev` and open `http://localhost:5173/dev/`, which
 renders every surface against a mocked `chrome.*`, including a **390px phone
 frame**. `dev/frame.html?page=…` takes `popup`, `options`, `modal` and `bind`.
-The mock's seed is versioned (`full-v13` in `dev/mock-chrome.ts`): bump it
+The mock's seed is versioned (`full-v14` in `dev/mock-chrome.ts`): bump it
 whenever its shape changes, or a browser that ran the harness before keeps the old
 store.
 
@@ -755,9 +755,9 @@ the tabs), `pillQueueText`, `queueStateText(state, batchName)`, `queueCountText`
   postings waiting, the one Start offers preselected — Tabs at once and Start
   queue; running, its batch, the tabs open and Stop queue) → **Add to the queue**
   (`#import-section`: **Add to** (`#add-target`: New batch, then every batch with
-  postings waiting — see Batches; Add goes into the batch Add to *shows*, and storage
-  follows it — a rebuilt list keeps its value, and `renderQueue` draws one at a time,
-  so a stale read never paints last), paste, **one press** of `#add-urls`, and `#add-result` beside the button says
+  postings waiting — see Batches; Add goes into the batch Add to *shows*, which is the
+  page's own choice (`addPick`), never stored — a rebuilt list keeps its value, and
+  `renderQueue` draws one at a time, so a stale read never paints last), paste, **one press** of `#add-urls`, and `#add-result` beside the button says
   "Added 10 links to the queue. In a new batch." with an **Undo**, which tombstones
   exactly those and puts Add to back if that add moved it —
   there is no dialog. The line goes after `ADD_RESULT_MS` (10s), on the next add, or
@@ -1193,20 +1193,26 @@ the free slots, and `batchProgress` summarizes the batch for the headers. The qu
 is **derived** from the job-URL database (status `new`), never copied.
 
 **A queue runs one batch** (`shared/batches.ts`, pure; December 2026 — the user works
-through postings in rounds). A batch is the links added between one queue start
-and the next, or into a batch picked in Add to; it is named by the day it began
+through postings in rounds). A batch is the links added on one day, or into a batch
+picked in Add to; it is named by the day it began
 (`batchName`, with the time when two began on one day). `batchSummaries` lists them,
 newest first; `nextRunBatch` is what Start offers — the batch the last queue ran
 while it has postings waiting, else the newest that has; `carryOnBatch` is the one
 reader of `settings.queueCarriesOn` (off by default): when the batch drains, carry
-on with the next instead of ending. **Add to** (`resolveAddTarget`/`batchForAdd`):
-after a queue start the next add begins a new batch and Add to moves onto it, so the
-adds after it join; a batch picked there sticks until the next start. A **finished** batch (nothing
-waiting, `addableBatches`) takes no more: Add to leaves it out, and a stored choice on
-one reads as New batch (`resolveAddTarget` — nothing written, so it reopens if a
-posting is set back to New). Both choices
-are synced units (`queue.runBatch`, `queue.addTarget` — `getQueueChoices`,
-`setRunBatch`, `setAddTarget`).
+on with the next instead of ending. **Add to** (`shownAddTarget`/`batchForAdd`;
+December 22, 2026) opens on **today's batch** — the newest begun on this local day
+that still takes links (`todaysBatch`) — else New batch; `addTargetPolicy` is the one
+reader of `settings.addToTodaysBatch` (on; off, every visit opens on New batch). On the
+page, an add that began a batch moves Add to onto it, so the adds after it join, and a
+batch picked there holds the same way — **until the page is left**: the choice is a
+module variable of the Options page (`addPick`), never stored or synced, and a reload
+goes back to the rule. A queue start does not move it: today's batch takes links while
+a queue runs it, and the queue picks them up. A **finished** batch (nothing waiting,
+`addableBatches`) takes no more: Add to leaves it out, and a choice on one reads as
+New batch (`resolveAddTarget` — so it reopens if a posting is set back to New). The
+batch the last queue ran is a synced unit (`queue.runBatch` — `getQueueChoices`,
+`setRunBatch`); the old `queue.addTarget` unit is no longer placed (an older peer's
+is carried), and `dropRetiredKeys` removes `queueAddTarget`.
 
 `src/background/session.ts` drives it: at most `settings.sessionBatchSize` job
 tabs exist at once, and *finishing one opens the next* — closing it (which marks

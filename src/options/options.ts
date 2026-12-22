@@ -41,10 +41,10 @@ import { MSG } from '../shared/messages';
 import {
   getProfile, saveProfile, mutateProfile, getSettings, saveSettings,
   getLessons, mutateLessons,
-  getJobUrls, mutateJobUrls, getQueueChoices, setAddTarget,
+  getJobUrls, mutateJobUrls, getQueueChoices,
 } from '../shared/storage';
 import {
-  addableBatches, asksFirst, batchForAdd, batchIsOver, batchState, batchSummaries, openAllUrls, resolveAddTarget,
+  addableBatches, asksFirst, batchForAdd, batchIsOver, batchState, batchSummaries, openAllUrls, resolveAddTarget, shownAddTarget,
   type AddTarget, type BatchStateContext, type BatchSummary,
 } from '../shared/batches';
 import {
@@ -1292,6 +1292,7 @@ async function initSettings(): Promise<void> {
   const openedFinish = $<HTMLInputElement>('opened-tabs-finish');
   const markStale = $<HTMLInputElement>('mark-stale');
   const carriesOn = $<HTMLInputElement>('queue-carries-on');
+  const addToToday = $<HTMLInputElement>('add-to-today');
 
   const settings = await getSettings();
   fillAuto.checked = settings.fillAutomatically;
@@ -1315,6 +1316,7 @@ async function initSettings(): Promise<void> {
   openedFinish.checked = settings.openedTabsFinish;
   markStale.checked = settings.markStalePostings;
   carriesOn.checked = settings.queueCarriesOn;
+  addToToday.checked = settings.addToTodaysBatch;
 
   const persist = async () => {
     const s = await getSettings();
@@ -1341,6 +1343,7 @@ async function initSettings(): Promise<void> {
       openedTabsFinish: openedFinish.checked,
       markStalePostings: markStale.checked,
       queueCarriesOn: carriesOn.checked,
+      addToTodaysBatch: addToToday.checked,
     });
     void renderQueue();
     setStatus($('settings-status'), 'Saved', 'ok');
@@ -1348,7 +1351,7 @@ async function initSettings(): Promise<void> {
 
   for (const control of [
     fillAuto, learnTyping, fieldMenu, splitPhones, latinNames, skipFiles, showPill, openCard, movablePill, keepInBrowser, queueTurnsOn, markStale,
-    keepsGroup, openedFinish, carriesOn, webComponents, dropdowns, learnTicks, learnLong, waitUploads, holdScroll,
+    keepsGroup, openedFinish, carriesOn, addToToday, webComponents, dropdowns, learnTicks, learnLong, waitUploads, holdScroll,
   ]) {
     control.addEventListener('change', persist);
   }
@@ -1379,6 +1382,7 @@ async function initSettings(): Promise<void> {
   attachRowHelp(openedFinish, SETTINGS_HELP.openedTabsFinish);
   attachRowHelp(markStale, SETTINGS_HELP.markStalePostings);
   attachRowHelp(carriesOn, SETTINGS_HELP.queueCarriesOn);
+  attachRowHelp(addToToday, SETTINGS_HELP.addToTodaysBatch);
   attachHelp($('queue-settings-heading'), CONCEPT_HELP.sessions);
 
   // One line under the heading; how the drag, the snapping and the keys work, what
@@ -1699,12 +1703,17 @@ function previewData(layout: ModalLayout): ModalData {
 /** The links the last "Add to queue" added — what the line's Undo takes out. */
 let lastAdded: string[] = [];
 /**
- * What the last add did to Add to: the target it replaced, when that add began a
+ * Add to's choice on this visit to the page: a batch picked there, New batch picked
+ * there, or the batch an add began. Undefined: none yet — Add to follows the rule
+ * (`shownAddTarget`: today's batch, else a new one). Never stored: a reload, or the
+ * next visit, starts from the rule again.
+ */
+let addPick: AddTarget | undefined;
+/**
+ * What the last add did to Add to: the choice it replaced, when that add began a
  * new batch and Add to moved onto it. Undo puts it back. `false`: it moved nothing.
  */
-let lastAddedTarget: { prev: number | undefined } | false = false;
-/** Add to's latest write from its own `change`; an add waits for it to land. */
-let addTargetWrite: Promise<void> = Promise.resolve();
+let lastAddedTarget: { prev: AddTarget | undefined } | false = false;
 
 /**
  * How long the "Added N links" line and its Undo stay. Longer than the status
@@ -1756,17 +1765,13 @@ async function addFromPaste(): Promise<void> {
     setStatus($('extract-status'), 'No links found in that text', 'err');
     return;
   }
-  // Into the batch Add to shows: a new one (its id is now), or the one picked there.
-  // The screen, not storage — what the user sees is what they are pressing Add on —
-  // after the select's own write has landed, so the two cannot interleave.
-  await addTargetWrite;
+  // Into the batch Add to shows: a new one (its id is now), or the one shown there.
+  // The screen — what the user sees is what they are pressing Add on.
   const shownTarget = $<HTMLSelectElement>('add-target').value;
   const picked = shownTarget === 'new' ? undefined : Number(shownTarget);
-  const [current, { addTarget: stored }] = await Promise.all([getJobUrls(), getQueueChoices()]);
-  // Resolved as storage is: a batch that finished meanwhile is a new batch.
+  const current = await getJobUrls();
+  // A batch that finished meanwhile is a new batch.
   const target: AddTarget = resolveAddTarget(picked, current);
-  // Storage follows the screen, so the next press and the other browser agree.
-  if (typeof target === 'number' && target !== stored) await setAddTarget(target);
   const now = Date.now();
   const batch = batchForAdd(target, now);
   let added: string[] = [];
@@ -1777,11 +1782,11 @@ async function addFromPaste(): Promise<void> {
     ids = batchSummaries(res.list).map((b) => b.id);
     return res.list;
   });
-  // A new batch began: the next adds join it, until a queue starts (`startSession`).
+  // A new batch began: the next adds on this page join it.
   lastAddedTarget = false;
   if (target === 'new' && added.length > 0) {
-    lastAddedTarget = { prev: picked };
-    await setAddTarget(batch);
+    lastAddedTarget = { prev: addPick };
+    addPick = batch;
   }
   const into = target === 'new' ? NEW_BATCH_TEXT : batchName(batch, ids);
   const text = addedText(added.length, found.length - added.length, into);
@@ -1813,7 +1818,7 @@ async function undoAdd(): Promise<void> {
   if (urls.length === 0) return;
   await mutateJobUrls((list) => deleteUrls(list, urls));
   // The batch that add began is empty again: Add to goes back where it was.
-  if (moved) await setAddTarget(moved.prev);
+  if (moved) addPick = moved.prev;
   await renderQueue();
   setStatus($('extract-status'), `Took ${urls.length === 1 ? 'that link' : `those ${urls.length} links`} back out`, 'ok');
 }
@@ -2076,21 +2081,24 @@ function fillSelectOnce(select: HTMLSelectElement, items: SelectItem[]): void {
 
 /**
  * Add to: New batch, then every batch with a posting waiting, newest first — what
- * the next press of Add joins (`resolveAddTarget`: a batch that has finished or
- * emptied reads as New batch). Names are told apart against every batch.
+ * the next press of Add joins (`shownAddTarget`: this visit's choice, else today's
+ * batch, else New batch; a batch that has finished or emptied reads as New batch).
+ * Names are told apart against every batch.
  *
  * The value is put back after every rebuild: a label carries its link count, so the
  * options are rebuilt on any add, and a rebuilt select shows its first option. In
- * the select, the user's choice stands; elsewhere, the stored one.
+ * the select, what is on screen stands; elsewhere, the page's choice or the rule.
  */
-function renderAddTarget(list: JobUrlEntry[], stored: number | undefined): void {
+function renderAddTarget(list: JobUrlEntry[], settings: Settings): void {
   const select = $<HTMLSelectElement>('add-target');
   const shown = select.value;
   fillSelectOnce(select, [
     ['new', NEW_BATCH_TEXT],
     ...addableBatches(list).map((b): [string, string] => [String(b.id), batchAddText(b, nameOfBatch(b.id))]),
   ]);
-  const want = document.activeElement === select ? shown : String(resolveAddTarget(stored, list));
+  const want = document.activeElement === select
+    ? shown
+    : String(shownAddTarget(addPick, list, Date.now(), settings));
   select.value = want;
   if (select.value !== want) select.value = 'new';
 }
@@ -2145,7 +2153,7 @@ async function drawQueue(): Promise<void> {
   renderFilterPanel(POSTINGS_PANEL, list);
   $<HTMLButtonElement>('url-reset').disabled = !filterIsSet(postingsFilter);
   renderPostingsActions(list);
-  renderAddTarget(list, choices.addTarget);
+  renderAddTarget(list, settings);
 
   renderCleanup(list);
   const shown = visibleEntries(list);
@@ -2902,13 +2910,11 @@ async function initUrls(): Promise<void> {
   $('urls-section').querySelector('.hint')!.textContent = CONCEPT_HELP.sessions.short ?? '';
 
   $('add-urls').addEventListener('click', () => void addFromPaste());
-  // Add to: a batch picked here sticks — every add joins it — until a queue starts.
-  // The write is kept, for Add to wait on.
+  // Add to: a choice made here sticks — every add joins it — while the page is open.
   $('add-target').addEventListener('change', (e) => {
     const value = (e.target as HTMLSelectElement).value;
     lastAddedTarget = false;
-    addTargetWrite = setAddTarget(value === 'new' ? undefined : Number(value))
-      .catch((err) => console.error('Add to: save failed', err));
+    addPick = value === 'new' ? 'new' : Number(value);
   });
   // After the whole field, as Start's are: inside it the panel sat between the word
   // and the list.

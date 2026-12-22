@@ -27,7 +27,7 @@
 import { QUEUE_SESSION_KEY, type QueueTabState, type SessionState } from '../shared/messages';
 import type { JobUrlEntry, Settings } from '../shared/types';
 import {
-  getJobUrls, getQueueChoices, getSettings, mutateJobUrls, setAddTarget, setFillingOn, setRunBatch,
+  getJobUrls, getQueueChoices, getSettings, mutateJobUrls, setFillingOn, setRunBatch,
 } from '../shared/storage';
 import { batchOf, finishOnClose, recordStatus, statusForUrl, unfinish } from '../shared/jobUrls';
 import { batchProgress, nextToOpen } from '../shared/queue';
@@ -436,10 +436,9 @@ export async function startSession(batchSize?: number, batch?: number, groupId =
     const turnOn = fillingForQueue(settings);
     if (turnOn) await setFillingOn(true);
     if (groupId !== NO_GROUP) await setGroup(groupId);
-    // The batch it runs draws the Stale line (`jobView`), and the next links added
-    // begin a new batch. Both synced, so the other browser agrees.
+    // The batch it runs draws the Stale line (`jobView`). Synced, so the other
+    // browser agrees.
     await setRunBatch(run);
-    await setAddTarget(undefined);
     await setRecord({
       active: true,
       batchSize: size,

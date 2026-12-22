@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   addableBatches, asksFirst, batchForAdd, batchState, batchSummaries, carryOnBatch, nextRunBatch, openAllUrls,
-  resolveAddTarget, splitBatches,
+  addTargetPolicy, resolveAddTarget, sameDay, shownAddTarget, splitBatches, todaysBatch,
 } from './batches';
 import { addUrls, applyStatus, deleteUrls } from './jobUrls';
 import type { JobUrlEntry } from './types';
@@ -108,6 +108,53 @@ describe('resolveAddTarget / batchForAdd — where new links go', () => {
   it('starts a batch at the moment of the add, or joins the one chosen', () => {
     expect(batchForAdd('new', 999)).toBe(999);
     expect(batchForAdd(100, 999)).toBe(100);
+  });
+});
+
+describe('todaysBatch / addTargetPolicy / shownAddTarget — what Add to shows', () => {
+  const at = (day: number, h: number, m = 0) => new Date(2026, 11, day, h, m).getTime();
+  const now = at(22, 15);
+  const on = { addToTodaysBatch: true };
+  const off = { addToTodaysBatch: false };
+  /** Yesterday's batch (late), and two of today's. */
+  function days(): JobUrlEntry[] {
+    let { list } = addUrls([], ['y1'], at(21, 23, 59));
+    list = addUrls(list, ['t1'], at(22, 9)).list;
+    list = addUrls(list, ['t2'], at(22, 13)).list;
+    return list;
+  }
+
+  it('tells days apart by the local calendar', () => {
+    expect(sameDay(at(22, 0), at(22, 23, 59))).toBe(true);
+    expect(sameDay(at(21, 23, 59), at(22, 0))).toBe(false);
+  });
+
+  it('picks the newest batch begun today — never one from 23:59 yesterday', () => {
+    expect(todaysBatch(days(), now)).toBe(at(22, 13));
+    const yesterdayOnly = addUrls([], ['y1'], at(21, 23, 59)).list;
+    expect(todaysBatch(yesterdayOnly, now)).toBeUndefined();
+    expect(addTargetPolicy(on, yesterdayOnly, now)).toBe('new');
+  });
+
+  it('passes over a batch of today\'s that has finished', () => {
+    const list = applyStatus(days(), 't2', 'done', at(22, 14));
+    expect(todaysBatch(list, now)).toBe(at(22, 9));
+    const allDone = applyStatus(list, 't1', 'done', at(22, 14));
+    expect(addTargetPolicy(on, allDone, now)).toBe('new');
+  });
+
+  it('is New batch with the setting off', () => {
+    expect(addTargetPolicy(on, days(), now)).toBe(at(22, 13));
+    expect(addTargetPolicy(off, days(), now)).toBe('new');
+  });
+
+  it('keeps a pick made on this visit, and follows the rule without one', () => {
+    expect(shownAddTarget(undefined, days(), now, on)).toBe(at(22, 13));
+    expect(shownAddTarget('new', days(), now, on)).toBe('new');
+    expect(shownAddTarget(at(21, 23, 59), days(), now, on)).toBe(at(21, 23, 59));
+    // A picked batch that has finished since reads as New batch.
+    const done = applyStatus(days(), 'y1', 'done', at(22, 14));
+    expect(shownAddTarget(at(21, 23, 59), done, now, on)).toBe('new');
   });
 });
 

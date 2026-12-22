@@ -43,7 +43,7 @@ const full = (): DeviceState => device({
   lessons: [lesson('work email'), lesson('your mail')],
   settings: { ...DEFAULT_SETTINGS, sessionBatchSize: 4, modalLayout: { right: 40, bottom: 40, width: 500, height: 600 } },
   docs: { resume: { name: 'cv.pdf', type: 'application/pdf', dataBase64: 'QUJD' } },
-  queue: { runBatch: T - 1000, addTarget: T - 500 },
+  queue: { runBatch: T - 1000 },
 });
 
 describe('the settings split', () => {
@@ -78,7 +78,7 @@ describe('toUnits / fromUnits — the round trip', () => {
     expect(back.profile).toEqual(state.profile);
     expect(back.lessons).toEqual(state.lessons);
     expect(back.docs).toEqual(state.docs);
-    expect(back.queue).toEqual({ runBatch: T - 1000, addTarget: T - 500 });
+    expect(back.queue).toEqual({ runBatch: T - 1000 });
     // The synced settings travel; the local ones stay whatever the receiver had.
     expect(back.settings.sessionBatchSize).toBe(4);
     expect(back.settings.modalLayout).toEqual(DEFAULT_SETTINGS.modalLayout);
@@ -185,9 +185,10 @@ describe('the queue\'s choices', () => {
   it('travel as units of the job list\'s family', () => {
     const units = deviceUnits(full());
     expect(units['queue.runBatch']).toBe(T - 1000);
-    expect(units['queue.addTarget']).toBe(T - 500);
     expect(unitDomain('queue.runBatch')).toBe('jobs');
-    expect(unitDomain('queue.addTarget')).toBe('jobs');
+    // Add to's choice, synced until 0.5.6, lives on the page now: an older peer's
+    // unit is carried, never placed.
+    expect(unitDomain('queue.addTarget')).toBeUndefined();
   });
 
   it('are no units before any queue has run or any batch was chosen', () => {

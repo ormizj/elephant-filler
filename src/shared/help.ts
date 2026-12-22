@@ -271,6 +271,15 @@ export const SETTINGS_HELP: Record<keyof Settings, HelpEntry> = {
       + 'postings waiting — instead of ending.',
     when: 'Turn it on to work through everything waiting in one go.',
   },
+  addToTodaysBatch: {
+    title: 'Add links to today’s batch',
+    short: 'Links you add join the batch you began today, else they begin a new one.',
+    body: 'When you open Options, Add to starts on the newest batch you began today that still '
+      + 'has postings waiting. With this off it starts on New batch on every visit. Either way, '
+      + 'once an add begins a batch, the links you add after it join that batch until you '
+      + 'leave the page, and a batch you pick in Add to holds the same way.',
+    when: 'Turn it off to start a fresh batch every time you come back to add links.',
+  },
   modalLayout: {
     title: 'Card size & position',
     short: 'Drag the card in the frame below to set where it opens and how big it is.',
@@ -633,11 +642,11 @@ export const CONCEPT_HELP: Record<ConceptKey, HelpEntry> = {
   },
   batches: {
     title: 'Batches',
-    short: 'The links you add between one queue and the next, worked through together.',
-    body: 'New links go into a batch, named by the day it began. After you start a queue, the '
-      + 'next links you add begin a new batch, and the ones after them join it. To keep adding '
-      + 'to an earlier batch, pick it in Add to: links keep going there until you start a queue '
-      + 'again. A batch whose postings are all done is finished, and takes no more. Start offers the batch your last queue ran while anything in it is waiting, '
+    short: 'The links you add in one day, worked through together.',
+    body: 'New links go into a batch, named by the day it began: today’s batch, or a new one '
+      + 'if you have not begun one today. Once an add begins a batch, the links you add after '
+      + 'it join that batch until you leave the page. To add to an earlier batch, pick it in '
+      + 'Add to: it holds the same way. A batch whose postings are all done is finished, and takes no more. Start offers the batch your last queue ran while anything in it is waiting, '
       + 'else the newest batch with postings waiting — and you can pick any other. The Batch '
       + 'filter under Postings and under Clean up names every batch and where it stands: '
       + 'running, in progress, not started, finished or stale. Pick one to see its postings.',
@@ -794,8 +803,8 @@ export const CLEANUP_HELP: Record<CleanupFilterKey, HelpEntry> = {
   },
   batch: {
     title: 'Batch',
-    body: 'Takes only the postings in one batch — the links added between one queue and the '
-      + 'next, or into a batch you picked in Add to. Each is listed by the day it began, with '
+    body: 'Takes only the postings in one batch — the links added on one day, or into a '
+      + 'batch you picked in Add to. Each is listed by the day it began, with '
       + 'how many of its links are left.',
     when: 'Clearing out a round you are finished with, without touching the others.',
   },
@@ -839,8 +848,8 @@ export const POSTINGS_HELP: Record<PostingsFilterKey, HelpEntry> = {
   },
   batch: {
     title: 'Batch',
-    body: 'Shows only the postings in one batch — the links added between one queue and the '
-      + 'next, or into a batch you picked in Add to. Each is listed by the day it began, with '
+    body: 'Shows only the postings in one batch — the links added on one day, or into a '
+      + 'batch you picked in Add to. Each is listed by the day it began, with '
       + 'how many links it has and where it stands: running, in progress, not started, '
       + 'finished or stale.',
     when: 'Opening one round\'s postings by hand, or seeing how far it got.',

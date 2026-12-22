@@ -22,7 +22,7 @@
           <h1>Chromium Filler</h1>
           <!-- Whether this browser is in step with the other — drawn by options.ts
                from the background's sync state, and only once an account is
-               connected. A link, because the answer to "why?" is the Sync tab. -->
+               connected or a sync has failed. A link, because the answer to "why?" is the Sync tab. -->
           <a id="sync-badge" class="chip sync-badge" href="#sync" hidden>
             <span class="cf-dot" aria-hidden="true"></span><span class="sync-badge-text"></span>
           </a>
@@ -507,21 +507,21 @@
             <!-- Which account this browser is pointed at is the thing that actually
                  goes wrong, so it is shown rather than buried behind Connect. -->
             <p id="sync-account" class="status" role="status" aria-live="polite"></p>
+            <!-- Why the last sync failed, standing until one succeeds (or Connect): the
+                 sync badge leads here, and an automatic sync can be the one that
+                 failed, so it is a block of its own rather than the status line, which
+                 a later message would overwrite. Combine anyway answers one failure
+                 alone: the two sides naming different profile emails. -->
+            <div id="sync-problem" class="sync-problem" role="alert" hidden>
+              <p id="sync-problem-text"></p>
+              <div id="sync-combine" class="actions">
+                <button id="sync-combine-anyway" class="btn">Combine anyway</button>
+              </div>
+            </div>
             <div class="actions">
               <button id="sync-connect" class="btn">Connect</button>
               <button id="sync-now" class="btn">Sync now</button>
               <button id="sync-disconnect" class="btn">Disconnect</button>
-            </div>
-            <!-- A run refused because the two sides name different profile emails
-                 (the wrong-account guard). It stays while the refusal stands — an
-                 automatic sync can be the one refused — and carries the only way
-                 past it, so it is a block of its own rather than the status line,
-                 which a later message would overwrite. -->
-            <div id="sync-mismatch" class="sync-mismatch" role="alert" hidden>
-              <p id="sync-mismatch-text"></p>
-              <div class="actions">
-                <button id="sync-combine-anyway" class="btn">Combine anyway</button>
-              </div>
             </div>
           </div>
           <p id="sync-status" class="status" role="status" aria-live="polite"></p>

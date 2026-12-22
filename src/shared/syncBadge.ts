@@ -2,8 +2,10 @@
  * The sync badge: one glance at whether this browser is in step — the chip in
  * the Options top bar and the line in the popup footer.
  *
- * Shown only once there is something to report: sync on and an account
- * connected. Before that a permanent "not set up" on every page would nag
+ * Shown only once there is something to report: sync on, and an account
+ * connected or a failure standing. The second half matters: Google expiring the
+ * sign-in drops the tokens, so the failure that most needs the user is also the
+ * one that ends the connection. Before that a permanent "not set up" on every page would nag
  * everyone who never wanted sync; the Sync tab says how to set it up.
  */
 
@@ -12,11 +14,13 @@ import { timeAgo } from './timeText';
 
 export type SyncBadgeState = 'synced' | 'running' | 'failed' | 'never';
 
-/** The dot's class: `ok` ✓, `warn` !, `idle` — (`primitives.css`). */
-export const SYNC_BADGE_TONE: Record<SyncBadgeState, 'ok' | 'warn' | 'idle'> = {
-  synced: 'ok',
+export type SyncBadgeTone = 'info' | 'err' | 'idle';
+
+/** The dot's class: `info` blue ✓, `err` red ✕, `idle` grey — (`primitives.css`). */
+export const SYNC_BADGE_TONE: Record<SyncBadgeState, SyncBadgeTone> = {
+  synced: 'info',
   running: 'idle',
-  failed: 'warn',
+  failed: 'err',
   never: 'idle',
 };
 
@@ -35,7 +39,7 @@ export interface SyncBadgeInput {
  * attempt failed — a refused email mismatch included), then the last sync.
  */
 export function syncBadgeState(s: SyncBadgeInput): SyncBadgeState | null {
-  if (!s.enabled || !s.connected) return null;
+  if (!s.enabled || (!s.connected && !s.lastError)) return null;
   if (s.running) return 'running';
   if (s.lastError) return 'failed';
   return s.lastSyncAt ? 'synced' : 'never';
@@ -43,7 +47,7 @@ export function syncBadgeState(s: SyncBadgeInput): SyncBadgeState | null {
 
 export interface SyncBadge {
   state: SyncBadgeState;
-  tone: 'ok' | 'warn' | 'idle';
+  tone: SyncBadgeTone;
   text: string;
 }
 

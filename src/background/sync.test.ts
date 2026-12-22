@@ -109,6 +109,39 @@ describe('the guards before anything is sent', () => {
   });
 });
 
+describe('what a failure leaves behind, for the badge and the Sync tab', () => {
+  it('does not store a refused press — nothing was tried, so nothing failed', async () => {
+    await syncNow();
+    expect((await syncState()).lastError).toBeUndefined();
+    await chrome.storage.local.set({ syncClient: CLIENT });
+    await syncNow();
+    expect((await syncState()).lastError).toBeUndefined();
+  });
+
+  it('keeps the reason when Google ends the sign-in, until the next Connect', async () => {
+    google.expiresIn = 0;
+    await ready();
+    google.revokedRefreshTokens.add(google.refreshToken);
+
+    await syncNow();
+    const s = await syncState();
+    expect(s.connected).toBe(false);
+    expect(s.lastError).toMatch(/connect again/i);
+
+    google.revokedRefreshTokens.clear();
+    expect((await connectAccount()).lastError).toBeUndefined();
+  });
+
+  it('leaves no failure behind when the user disconnects mid-run', async () => {
+    await ready();
+    google.beforeList = async () => { await disconnectAccount(); throw new Error('cut off'); };
+    await syncNow();
+    const s = await syncState();
+    expect(s.connected).toBe(false);
+    expect(s.lastError).toBeUndefined();
+  });
+});
+
 describe('whose data it is — the profile email check', () => {
   beforeEach(async () => {
     await chrome.storage.local.set({ syncClient: CLIENT, settings: { syncEnabled: true } });

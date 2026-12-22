@@ -328,7 +328,7 @@ describe('sync line', () => {
     await mountPopup(matched());
     expect(line().hidden).toBe(false);
     expect(line().textContent).toContain('Synced · 3 min ago');
-    expect(line().querySelector('.cf-dot')!.className).toBe('cf-dot ok');
+    expect(line().querySelector('.cf-dot')!.className).toBe('cf-dot info');
   });
 
   it('says a failure as a failure', async () => {

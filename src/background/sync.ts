@@ -238,6 +238,7 @@ function sameContent(text: string | undefined, body: Snapshot): boolean {
 export async function syncNow(combineAnyway = false): Promise<SyncState> {
   return serialize(async () => {
     let result: SyncState;
+    let started = false;
     try {
       if (!(await isSyncConfigured())) {
         throw new Error('Add your Google OAuth client below before syncing.');
@@ -247,11 +248,17 @@ export async function syncNow(combineAnyway = false): Promise<SyncState> {
 
       // Past the guards, so a refused press does not flash "Syncing…".
       await writeStatus({ runningSince: Date.now() });
+      started = true;
       result = await runSync(combineAnyway);
     } catch (e) {
       const message = (e as Error).message;
       const mismatch = e instanceof EmailMismatchError ? e.mismatch : undefined;
-      await writeStatus({ lastError: message, emailMismatch: mismatch });
+      // Stored, it stands on the badge until a sync succeeds — connected or not.
+      // So only a run that really failed is: not a refused press, and not a run
+      // the user cut off by disconnecting, which took the status away with it.
+      if (started && (await readStatus()).runningSince !== undefined) {
+        await writeStatus({ lastError: message, emailMismatch: mismatch });
+      }
       result = { ...(await syncState()), lastError: message, emailMismatch: mismatch };
     }
     await finishRun();

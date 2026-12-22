@@ -194,6 +194,9 @@ button.reset-link {
   color: var(--muted);
   text-decoration: none;
 }
+.sync-line.err {
+  color: var(--err);
+}
 .sync-line[hidden] {
   display: none;
 }

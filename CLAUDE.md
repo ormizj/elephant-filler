@@ -80,9 +80,10 @@ store.
   session panel: Start's batch picker), `add-to` (Add to, on the newest batch), and
   `fresh` (an
   empty store — the getting-started checklist).
-- **`&sync=synced|running|failed|mismatch|never`** (on `page=options` or
+- **`&sync=synced|running|failed|expired|mismatch|never`** (on `page=options` or
   `page=popup`) makes the mock's account connected in that state — the Options
-  top bar's sync badge and the popup's footer line; `mismatch` (with
+  top bar's sync badge and the popup's footer line; `expired` is a failure that ended
+  the connection (add `#sync` for its reason on the Sync tab); `mismatch` (with
   `&state=sync`) is the refused email check with its Combine anyway. Without it
   the harness is never connected.
 
@@ -817,8 +818,15 @@ the tabs), `pillQueueText`, `queueStateText(state, batchName)`, `queueCountText`
   Sync tab) and a line in the popup footer: "Synced · 2 min ago", "Syncing…",
   "Sync failed", "Not synced yet". `shared/syncBadge.ts` decides
   the state (`syncBadgeState`, pure) and `labels.SYNC_BADGE_TEXT` words it; shown
-  only with sync on and an account connected. Its dot uses `.cf-dot.idle` (a grey
-  dash) for the two neutral states.
+  only with sync on and an account connected **or a failure standing** — Google
+  expiring the sign-in drops the tokens, so hiding the badge while not connected hid
+  the one failure that needs the user. Blue ✓ (`info`) is synced, red ✕ (`err`) is
+  failed, and `.cf-dot.idle` (a grey dash) the two neutral states; green stays the
+  colour of a filled field. Pressing it opens the Sync tab's Sync view, where
+  **`#sync-problem`** says why under the account line until a sync succeeds or the
+  user connects (with Combine anyway for an email mismatch alone). `lastError` is
+  stored only by a run that really failed: never a refused press, nor a run cut off by
+  Disconnect.
 
 Cross-context messaging goes through the typed `MSG` contract in
 `src/shared/messages.ts` (payloads must be structured-clone friendly).
@@ -973,7 +981,7 @@ places, 0 to 24px between the same two things). The primitives sit at the top of
    it, per-item controls trailing; its bulk actions sit in an **action bar** joined to
    its top (`.action-bar`: a tick box, one choice, one button — tinted, so it stands
    apart from the filters, and never a row of buttons). A **bar** (`.confirm`,
-   `.sync-mismatch`) is its message with an action row under it. The **savebar** is
+   `.sync-problem`) is its message with an action row under it. The **savebar** is
    `[Save …] Unsaved changes`.
 5. **One rhythm**: `--gap-hint` 4 (control → hint, heading → its line), `--gap-label`
    6 (label → control), `--gap-item` 8 (list items, chips, buttons in a row),

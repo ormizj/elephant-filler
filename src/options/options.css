@@ -221,10 +221,10 @@ h3 {
   }
 }
 
-/* A message that asks something (Remove these?) or refuses something (a sync
-   mismatch): the words, then the answers as an action row under them. */
+/* A message that asks something (Remove these?) or reports something (a sync
+   that failed): the words, then the answers as an action row under them. */
 .confirm,
-.sync-mismatch {
+.sync-problem {
   display: flex;
   flex-direction: column;
   gap: var(--gap-item);
@@ -233,7 +233,7 @@ h3 {
   border-radius: var(--radius-md);
 }
 .confirm > p,
-.sync-mismatch > p {
+.sync-problem > p {
   margin: 0;
   font-size: var(--text-md);
 }
@@ -321,7 +321,7 @@ body[data-scroll~='down'] .scrollfade {
 
 /**
  * The sync badge: a `.chip` that is a link to the Sync tab. Its tone comes from
- * the chip (`ok`/`warn`) and its shape from the dot inside it, so it is never
+ * the chip (`info`/`err`) and its shape from the dot inside it, so it is never
  * colour alone. The text may shorten on a narrow screen; the dot never does.
  */
 .sync-badge {
@@ -678,14 +678,15 @@ p.status.err:not(:empty) {
   color: var(--err);
 }
 
-/* The email-mismatch refusal on the Sync tab: the error block above, with its one
-   way out (Combine anyway) in the action row under its words. */
-.sync-mismatch {
+/* Why the last sync failed, on the Sync tab: the error block above — for an email
+   mismatch with its one way out (Combine anyway) in the action row under its words. */
+.sync-problem {
   border-left: 3px solid var(--err);
   background: var(--err-weak);
 }
-.sync-mismatch > p {
+.sync-problem > p {
   color: var(--err);
+  overflow-wrap: anywhere;
 }
 
 

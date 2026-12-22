@@ -2341,6 +2341,34 @@ test('Sync: the tab lists what syncs and what stays on this browser', async () =
   });
 });
 
+test('Sync: a failure that ended the sign-in turns the badge red, and its press shows why', async () => {
+  await onExtensionPage(async (page) => {
+    const badge = page.locator('#sync-badge');
+    const problem = page.locator('#sync-problem');
+    await expect(badge).toBeHidden();
+
+    // What Google expiring the sign-in leaves: the reason, and no tokens.
+    await page.evaluate(() => chrome.storage.local.set({
+      syncStatus: { lastSyncAt: Date.now() - 3_600_000, lastError: 'Google sign-in expired — connect again.' },
+    }));
+    await expect(badge).toHaveText('Sync failed');
+    await expect(badge).toHaveClass(/\berr\b/);
+
+    // From another tab, with Backup the view last open on Sync.
+    await page.click('#tab-sync');
+    await showSection(page, 'backup-section');
+    await page.click('#tab-profile');
+    await badge.click();
+    await expect(problem).toBeVisible();
+    await expect(problem).toContainText('Google sign-in expired');
+    await expect(page.locator('#sync-combine-anyway')).toBeHidden();
+
+    await page.evaluate(() => chrome.storage.local.remove('syncStatus'));
+    await expect(problem).toBeHidden();
+    await expect(badge).toBeHidden();
+  });
+});
+
 test('Sync: turning the switch off hides the Google controls, not the list or the backup', async () => {
   await onExtensionPage(async (page) => {
     await page.click('#tab-sync');

@@ -296,6 +296,17 @@ select:not([multiple]) {
   --i: var(--icon-alert);
 }
 
+/* The sync badge's two outcomes: in step (blue, apart from the green of a filled
+   field) and failed — a real fault, so the red and the cross. */
+.cf-dot.info {
+  background: var(--info);
+  --i: var(--icon-check);
+}
+.cf-dot.err {
+  background: var(--err);
+  --i: var(--icon-x);
+}
+
 /* `none` is "not recognised yet": a neutral grey question, not the red of
    an error. The class name stays (`.cf-dot.none` is what the E2E asserts on). */
 .cf-dot.none {
@@ -936,6 +947,11 @@ select:not([multiple]) {
   background: var(--ok-weak);
   border-color: transparent;
   color: var(--ok);
+}
+.chip.info {
+  background: var(--info-weak);
+  border-color: transparent;
+  color: var(--info);
 }
 .chip.warn {
   background: var(--warn-weak);

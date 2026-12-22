@@ -234,6 +234,7 @@ async function renderSyncLine(): Promise<void> {
   const shown = state && !('error' in state) ? syncBadge({ ...state, enabled: settings.syncEnabled }) : null;
   line.hidden = !shown;
   if (!shown) return;
+  line.classList.toggle('err', shown.tone === 'err');
   line.querySelector('.cf-dot')!.className = `cf-dot ${shown.tone}`;
   line.querySelector('.sync-line-text')!.textContent = shown.text;
   line.setAttribute('aria-label', `${shown.text} — open the Sync tab`);

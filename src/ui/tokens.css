@@ -47,9 +47,11 @@
   --accent-fg: #ffffff;
   --accent-weak: #f6e7dd;
   --on-status: #ffffff;
+  --info: #2f6bb0; /* in step: the sync badge, apart from the green of a filled field */
   --ok: #3f9d6b;
   --warn: #c99a2e;
   --err: #c85a4e;
+  --info-weak: #e3ecf6;
   --ok-weak: #e4f2e8;
   --warn-weak: #f7edd6;
   --err-weak: #f7e2df;
@@ -206,9 +208,11 @@
     --accent: #e08a54;
     --accent-fg: #2a1a10;
     --accent-weak: #3a2a1f;
+    --info: #7aaee6;
     --ok: #5fc48c;
     --warn: #e0b356;
     --err: #e07a6c;
+    --info-weak: #1f2b3a;
     --ok-weak: #22332a;
     --warn-weak: #352d1c;
     --err-weak: #3a2622;

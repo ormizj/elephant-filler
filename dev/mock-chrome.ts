@@ -363,8 +363,8 @@ function readSyncClientSync(): SyncClient {
 }
 
 /**
- * `&sync=synced|running|failed|mismatch|never` — a connected account in that
- * state, for the sync badge in the Options top bar and the popup's footer line.
+ * `&sync=synced|running|failed|expired|mismatch|never` — a connected account in that
+ * state (`expired`: Google ended the sign-in, so no longer connected), for the sync badge in the Options top bar and the popup's footer line.
  * Without it the harness is never connected: there is no OAuth flow behind it.
  */
 const SYNC_MODE = new URLSearchParams(location.search).get('sync');
@@ -379,6 +379,13 @@ function fakeSyncState(): SyncState {
     switch (SYNC_MODE) {
       case 'running': return { ...connected, running: true, lastSyncAt: now - 20 * 60_000 };
       case 'failed': return { ...connected, lastSyncAt: now - 3 * 3600_000, lastError: 'Could not reach Google Drive.' };
+      case 'expired': return {
+        ...connected,
+        connected: false,
+        account: undefined,
+        lastSyncAt: now - 8 * 24 * 3600_000,
+        lastError: 'Google sign-in expired — connect again. (Token has been expired or revoked.)',
+      };
       // The wrong-account guard: the far side names another profile email.
       case 'mismatch': return {
         ...connected,

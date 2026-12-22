@@ -2898,19 +2898,16 @@ async function initSync(): Promise<void> {
     } else {
       showAccount('Not connected to a Google account');
     }
-    // A refused email mismatch has its own block, with the button that answers it;
-    // the status line would only say the same thing a second time.
+    // Why the last sync failed stands in a block of its own until one succeeds;
+    // the status line is for what a press here just did.
     const mismatch = s?.emailMismatch;
-    $('sync-mismatch').hidden = !mismatch;
-    if (mismatch) {
-      $('sync-mismatch-text').textContent =
-        `Nothing was combined: this Google account holds the details of ${mismatch.remote}, `
+    $('sync-problem').hidden = !mismatch && !s?.lastError;
+    $('sync-combine').hidden = !mismatch;
+    $('sync-problem-text').textContent = mismatch
+      ? `Nothing was combined: this Google account holds the details of ${mismatch.remote}, `
         + `and this browser’s are ${mismatch.local}. If both are you, combine anyway — `
-        + 'where the two differ, the newer change is kept. If not, switch account.';
-      if (status.classList.contains('err')) setStatus(status, '');
-    } else if (s?.lastError) {
-      setStatus(status, s.lastError, 'err');
-    }
+        + 'where the two differ, the newer change is kept. If not, switch account.'
+      : s?.lastError ? `Last sync failed: ${s.lastError}` : '';
   }
 
   /* --- The OAuth client, entered here rather than built in --- */
@@ -3003,8 +3000,12 @@ async function initSync(): Promise<void> {
     if ('error' in s) {
       return setStatus(status, String((s as { error?: string }).error), 'err');
     }
+    if (s.lastError) {
+      // Drawn from what is stored: a refused press is not, so it is said here.
+      await renderSync();
+      return $('sync-problem').hidden ? setStatus(status, s.lastError, 'err') : setStatus(status, '');
+    }
     await renderSync(s);
-    if (s.lastError) return;
     await showArrived(before, status, 'Synced');
   }
 
@@ -3086,13 +3087,16 @@ async function initSyncBadge(): Promise<void> {
     badge.className = `chip sync-badge ${shown.tone === 'idle' ? '' : shown.tone}`.trim();
     dot.className = `cf-dot ${shown.tone}`;
     text.textContent = shown.text;
-    badge.setAttribute('aria-label', `${shown.text} — open the Sync tab`);
+    const why = shown.state === 'failed' && state?.lastError ? `: ${state.lastError}` : '';
+    badge.setAttribute('aria-label', `${shown.text}${why} — open the Sync tab`);
   };
   const refresh = () => { pending ??= render().finally(() => { pending = undefined; }); };
 
   badge.addEventListener('click', (e) => {
     e.preventDefault();
     selectTab('sync');
+    // The Sync view, even when Backup was the one left open.
+    revealSection('sync-section');
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && (changes.syncStatus || changes.syncAuth || changes.settings || changes.syncClient)) {

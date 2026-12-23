@@ -190,6 +190,18 @@ describe('design system — one primary button, defined once', () => {
   it('primitives.css fills the primary from the single --btn-primary token', () => {
     expect(primitivesCss).toMatch(/\.btn-primary[\s\S]{0,140}background:\s*var\(--btn-primary\)/);
   });
+
+  // The greyed-out popup Fill once kept the live button's coral glow: the shared
+  // `:disabled` rule reset everything but the shadow, and only options.css knew.
+  it('a disabled primary drops its glow, in the shared sheet alone', () => {
+    expect(primitivesCss).toMatch(
+      /\.btn-primary:disabled,\s*button\.cf-btn\.primary:disabled\s*\{[^}]*box-shadow:\s*none/,
+    );
+    for (const [path, text] of CSS) {
+      if (path.endsWith('ui/primitives.css')) continue;
+      expect(text, `${path} has its own disabled primary`).not.toMatch(/\.btn-primary:disabled/);
+    }
+  });
 });
 
 /**

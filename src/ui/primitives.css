@@ -172,6 +172,14 @@ button.cf-btn:disabled {
   filter: none;
 }
 
+/* The primary also wears a glow, and brightens under the pointer; a button that
+   cannot act does neither. */
+.btn-primary:disabled,
+button.cf-btn.primary:disabled {
+  box-shadow: none;
+  filter: none;
+}
+
 /* Muted but still pressable. `disabled` swallows pointer events, so a control
    that cannot act could not answer the one question it provokes — "why is this
    grey?". `aria-disabled` keeps the press, and with it the full tap target.

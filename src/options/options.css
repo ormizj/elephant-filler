@@ -621,9 +621,6 @@ button:not(.btn-ghost, .tab, .filter, .seg-btn, .also-head, .chip, .sim-handle, 
   border-color: var(--border);
   color: var(--muted-2);
 }
-.btn-primary:disabled {
-  box-shadow: none;
-}
 /* A quiet button with nothing to do stays quiet: no box appears round it. */
 .btn-ghost:disabled {
   background: transparent;

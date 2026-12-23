@@ -4,6 +4,9 @@ Everything the dashboard asks for, in dashboard order. Item ID
 `ibdmodmpbhmemofnmgilhgealaeipkmd`. Last checked against the code at 1.0.0
 (22 December 2026).
 
+The public page: <https://chromewebstore.google.com/detail/elephant-filler-job-appli/ibdmodmpbhmemofnmgilhgealaeipkmd>.
+The store redirects there from the ID alone, so the link outlives another change of name.
+
 Limits: description 16,000 characters; single purpose and each permission
 justification 1,000; test instructions 500. Every block below fits.
 

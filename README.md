@@ -7,6 +7,8 @@ with no per-site setup** — and **learns from the answers you type**. It never
 submits anything: its job ends at a filled, reviewed form, and you press the
 site's own submit button.
 
+**[Install it from the Chrome Web Store](https://chromewebstore.google.com/detail/elephant-filler-job-appli/ibdmodmpbhmemofnmgilhgealaeipkmd)**
+
 ## What it does
 
 - **Fills every page as it loads**, CV upload included. When more fields appear —

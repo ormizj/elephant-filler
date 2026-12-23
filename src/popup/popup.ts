@@ -129,6 +129,16 @@ async function refresh(): Promise<void> {
 }
 
 /**
+ * Where each nudge goes: the section and the control in it, as the Options checklist's
+ * "Go →" does. The Profile tab alone opens on Details, with the CV upload out of sight.
+ */
+const NUDGES = {
+  details: { text: 'Add your details first →', at: 'profile-section', focus: '#profile-form [data-field]' },
+  cv: { text: 'Upload your CV →', at: 'cv-section', focus: '#cv-input' },
+};
+let nudgeTo = NUDGES.details;
+
+/**
  * The first thing still missing, named. A brand-new install has no profile and
  * no CV, so there is nothing to fill any page with — and the work to do is in the
  * options page, not on this page.
@@ -136,11 +146,13 @@ async function refresh(): Promise<void> {
 async function renderNudge(): Promise<void> {
   const [profile, cv] = await Promise.all([getProfile(), getCv()]);
   const missing = Object.values(profile.values).some((v) => v?.trim())
-    ? (cv ? undefined : 'Upload your CV →')
-    : 'Add your details first →';
+    ? (cv ? undefined : NUDGES.cv)
+    : NUDGES.details;
 
   nudge.hidden = !missing;
-  if (missing) nudge.textContent = missing;
+  if (!missing) return;
+  nudgeTo = missing;
+  nudge.textContent = missing.text;
 }
 
 primary.addEventListener('click', async () => {
@@ -205,7 +217,7 @@ openOptions.addEventListener('click', (e) => {
 
 nudge.addEventListener('click', (e) => {
   e.preventDefault();
-  chrome.runtime.sendMessage({ type: MSG.OPEN_OPTIONS, hash: 'profile' });
+  chrome.runtime.sendMessage({ type: MSG.OPEN_OPTIONS, hash: 'profile', at: nudgeTo.at, focus: nudgeTo.focus });
   window.close();
 });
 

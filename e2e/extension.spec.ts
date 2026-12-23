@@ -1600,6 +1600,35 @@ test('Session: Next on the pill finishes a posting; Stop in the card closes the 
   }
 });
 
+test('Popup: “Upload your CV” opens Options on the CV upload, not on Details', async () => {
+  const KEYS = ['profile', 'cv'];
+  const saved = await onExtensionPage((p) => p.evaluate((keys) => chrome.storage.local.get(keys), KEYS));
+  const popup = await context.newPage();
+  try {
+    await onExtensionPage((p) => p.evaluate(async () => {
+      await chrome.storage.local.remove('cv');
+      await chrome.storage.local.set({ profile: { values: { email: 'ada@example.com' } } });
+    }));
+    await popup.goto(`chrome-extension://${extId}/src/popup/popup.html`);
+    await expect(popup.locator('#nudge')).toHaveText('Upload your CV →');
+    const opened = context.waitForEvent('page');
+    await popup.locator('#nudge').click();
+    const options = await opened;
+    await expect(options.locator('#tab-profile')).toHaveAttribute('aria-selected', 'true');
+    await expect(options.locator('.seg-btn[data-sections~="cv-section"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(options.locator('#cv-section')).toBeInViewport();
+    await expect(options.locator('#profile-section')).toBeHidden();
+    await expect(options.locator('#cv-input')).toBeFocused();
+    await options.close();
+  } finally {
+    if (!popup.isClosed()) await popup.close();
+    await onExtensionPage((p) => p.evaluate(async ({ keys, prev }) => {
+      await chrome.storage.local.remove(keys);
+      await chrome.storage.local.set(prev);
+    }, { keys: KEYS, prev: saved }));
+  }
+});
+
 /* ---------------- Getting-started checklist ---------------- */
 
 test('Options: a checklist “Go →” lands on the section it names, not just its tab', async () => {

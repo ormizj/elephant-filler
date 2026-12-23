@@ -286,6 +286,21 @@ describe('first-run nudge', () => {
     expect(nudge().textContent).toMatch(/cv/i);
   });
 
+  // The Profile tab shows one view at a time, so the tab alone lands on Details with
+  // the CV upload out of sight: the press names the section and its control.
+  it.each([
+    ['the details form', {}, { at: 'profile-section', focus: '#profile-form [data-field]' }],
+    ['the CV upload', { email: 'ada@example.com' }, { at: 'cv-section', focus: '#cv-input' }],
+  ])('opens Options on %s', async (_where, values, place) => {
+    await saveProfile({ values });
+    await clearCv();
+    const sent = mockSession(undefined);
+    await mountPopup(matched());
+    nudge().click();
+    expect(sent).toContainEqual({ type: MSG.OPEN_OPTIONS, hash: 'profile', ...place });
+    expect(window.close).toHaveBeenCalled();
+  });
+
   it('stays out of the way once both are set up', async () => {
     await saveProfile({ values: { email: 'ada@example.com' } });
     await setCv(new File(['cv'], 'cv.pdf', { type: 'application/pdf' }));

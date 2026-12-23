@@ -74,6 +74,7 @@ async function bootPage(name: 'popup' | 'options'): Promise<void> {
     'also-asked': 'questions&at=also-section',
     // The questions set aside, with Fill again.
     'wont-fill': 'questions&at=wontfill-section',
+    feedback: 'help&at=feedback-section',
     // Months of applying in (a seed of its own, see mock-chrome.ts): each list past
     // one page — ten shown, Show more, the search box.
     'questions-long': 'questions',

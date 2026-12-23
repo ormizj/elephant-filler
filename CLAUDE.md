@@ -70,7 +70,7 @@ store.
   `long-v2`: thirty answers, a dozen details each asked many ways, twenty set aside —
   the lists past one page, with Show more, search and folded cards),
   `sync` (the Sync tab at its "What syncs" lists), `documents` (the seeded
-  cover-letter file with Preview · Download beside an empty CV), `sync-guide`, `queue-added`
+  cover-letter file with Preview · Download beside an empty CV), `sync-guide`, `feedback`, `queue-added`
   (one press of "Add to queue" — the result line with its Undo; it goes after ten
   seconds, so hover it to keep it), `postings` (the Postings view:
   its filters — Status with its count badges, Link has with its site chips, Leave out
@@ -736,7 +736,7 @@ the tabs), `pillQueueText`, `queueStateText(state, batchName)`, `queueCountText`
   time** — Queue: Queue (stats, session, Add to the queue, and the Getting started
   card under the switch) · Postings; Profile: Details · Documents · Answers n;
   Questions: Also asked as n · Won't fill n; Settings: Behavior · Review card;
-  Sync: Sync · Backup; Help: How it works · Setting up sync —
+  Sync: Sync · Backup; Help: How it works · Setting up sync · Feedback —
   so the way back is the same one press as the way there — a jump row that only went
   down was tried and dropped. Each button's `data-sections` lists its view; the switch
   moves into the view's first section so the folder still joins its tab.
@@ -1023,6 +1023,14 @@ a new setting fails typecheck until it is explained), the Help tab
 Postings filters (`POSTINGS_HELP`), and
 the card's banner `?`. Copy written into a surface instead of the catalog is a
 bug. `help.test.ts` also refuses any entry that promises to send ("press Apply").
+
+**Feedback is a draft, never a request** (Help → Feedback; `shared/feedback.ts`, pure,
+worded in `FEEDBACK_HELP`, the address in `feedbackEmail.ts`). Each button is a plain
+link — a prefilled GitHub issue, or a `mailto:` — that the user finishes and sends,
+because PRIVACY.md promises the author receives nothing. A draft carries its template and
+the version/browser/system line shown on the page; never add anything from the profile,
+answers, queue or sync to it. No `labels=` in the GitHub link: it is a 404 for a user who
+may not set labels.
 
 `src/ui/help.ts` (`helpButton`/`helpPanel`/`richText`) builds the disclosure for
 the shadow root and the light-DOM pages. **`richText` renders backticks and
@@ -1510,8 +1518,8 @@ line, Connect / Sync now / Disconnect and the OAuth client form (`.sync-when-on`
 None of it can run then. "What syncs" and the backup file stay: one says what
 turning it on would do, the other works without it.
 
-**The how lives in one place: Help → "Setting up sync"**, the Help tab's last
-section, rendered from `SYNC_SETUP_STEPS` and `SYNC_TROUBLESHOOTING` (`help.ts`).
+**The how lives in one place: Help → "Setting up sync"**, a view of the Help
+tab, rendered from `SYNC_SETUP_STEPS` and `SYNC_TROUBLESHOOTING` (`help.ts`).
 It is written for someone who has never opened Google Cloud — every step that
 happens on a Google page links to that page, the "Create the client" step draws
 this browser's live redirect URI with its own Copy, and the errors are titled in

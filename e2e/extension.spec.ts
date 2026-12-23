@@ -1084,6 +1084,17 @@ test('Dropdowns: lists a site drew are picked from — Israel for +972 — and a
 
 /* ---------------- On / off ---------------- */
 
+test('Popup: the header carries the extension icon', async () => {
+  const popup = await context.newPage();
+  try {
+    await popup.goto(`chrome-extension://${extId}/src/popup/popup.html`);
+    // A path the build does not serve leaves a broken image, which nothing else notices.
+    await expect.poll(() => popup.locator('.mark').evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  } finally {
+    await popup.close();
+  }
+});
+
 test('Switch: off in the popup pauses every tab; on brings them back', async () => {
   const page = await context.newPage();
   const popup = await context.newPage();
@@ -2179,7 +2190,7 @@ test('Sync: the redirect URI is this browser\'s, and Connect waits for a client'
   });
 });
 
-test('Sync: the setup guide is Help\'s last section, and carries this browser\'s redirect URI', async () => {
+test('Sync: the setup guide is a view of Help, and carries this browser\'s redirect URI', async () => {
   await onExtensionPage(async (page) => {
     await page.click('#tab-sync');
     await page.click('#sync-guide-open');
@@ -2187,8 +2198,6 @@ test('Sync: the setup guide is Help\'s last section, and carries this browser\'s
     // The Sync tab hands over to Help rather than carrying a second copy.
     await expect(page.locator('#panel-help')).toBeVisible();
     await expect(page.locator('#sync-guide-section')).toBeInViewport();
-    const last = await page.locator('#panel-help > section').last().getAttribute('id');
-    expect(last).toBe('sync-guide-section');
 
     // The one value the user carries to Google: the same string the Sync tab
     // shows, inside the step that tells them which box it goes in.
@@ -2204,6 +2213,30 @@ test('Sync: the setup guide is Help\'s last section, and carries this browser\'s
     await expect(links.first()).toHaveAttribute('target', '_blank');
 
     await expect(page.locator('#sync-guide-trouble')).toContainText('request is invalid');
+  });
+});
+
+test('Help → Feedback: every button is a draft for the user to send', async () => {
+  await onExtensionPage(async (page) => {
+    await page.click('#tab-help');
+    await showSection(page, 'feedback-section');
+    await expect(page.locator('#help-section')).toBeHidden();
+    const cards = page.locator('#feedback-kinds > li');
+    await expect(cards).toHaveCount(3);
+
+    // Only the links are read: pressing one would open GitHub, or a mail app.
+    const shown = (await page.locator('#feedback-environment').textContent())!;
+    expect(shown).toMatch(/^Elephant Filler \d+\.\d+\.\d+ · .+ \d+ · .+/);
+    for (const card of await cards.all()) {
+      const github = card.locator('a').first();
+      await expect(github).toHaveAttribute('target', '_blank');
+      const issue = new URL((await github.getAttribute('href'))!);
+      expect(issue.origin + issue.pathname).toBe('https://github.com/ormizj/elephant-filler/issues/new');
+      expect(issue.searchParams.get('body')).toContain(shown);
+      const mail = new URL((await card.locator('a').nth(1).getAttribute('href'))!);
+      expect(mail.protocol + mail.pathname).toBe(`mailto:${await page.locator('#feedback-email').textContent()}`);
+      expect(mail.searchParams.get('body')).toContain(shown);
+    }
   });
 });
 

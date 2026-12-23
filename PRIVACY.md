@@ -1,6 +1,6 @@
 # Privacy policy — Elephant Filler
 
-Last updated: 22 December 2026
+Last updated: 23 December 2026
 
 Elephant Filler is a browser extension that fills in job application forms. It
 was called Chromium Filler until version 1.0.0. It has no server, no account, and no analytics. Everything it knows is stored on the
@@ -121,3 +121,7 @@ with the date above updated.
 
 Questions, or a privacy problem to report: open an issue at
 <https://github.com/ormizj/elephant-filler/issues>, or email ormizj@gmail.com.
+
+The buttons in Options → Help → Feedback open a draft of either one, with the extension's
+version and your browser and system names filled in. The extension sends nothing itself:
+you see the whole draft, and it goes only if you send it. An issue on GitHub is public.

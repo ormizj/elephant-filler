@@ -29,19 +29,13 @@ header {
   gap: var(--space-3);
 }
 
-/* The brand mark: an accent rounded square with the wordmark's initial, the
-   reference popup's identity anchor. */
+/* The extension's own icon, as in the toolbar (`npm run icons`). It brings its own
+   tile; 32px, so the bitmap is drawn one to one. */
 .mark {
   flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: var(--accent);
-  color: var(--accent-fg);
-  display: grid;
-  place-items: center;
-  font-weight: 600;
-  font-size: 15px;
+  display: block;
+  width: 32px;
+  height: 32px;
 }
 
 h1 {

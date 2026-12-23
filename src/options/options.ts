@@ -67,10 +67,14 @@ import { previewType } from '../shared/docPreview';
 import { foldText, matchesQuery, pageOf } from '../shared/listSearch';
 import { readSyncClient } from '../shared/syncConfig';
 import {
-  CONCEPT_HELP, DEVICE_ONLY_TEXT, LOCAL_SCOPE_TEXT, POSTINGS_HELP, SETTINGS_HELP, SYNC_SCOPE_TEXT,
+  CONCEPT_HELP, DEVICE_ONLY_TEXT, FEEDBACK_HELP, FEEDBACK_KINDS, LOCAL_SCOPE_TEXT, POSTINGS_HELP, SETTINGS_HELP, SYNC_SCOPE_TEXT,
   SYNC_SETUP_STEPS, SYNC_TROUBLESHOOTING, type PostingsFilterKey, type GuideStep, type HelpEntry,
   type ScopeLine,
 } from '../shared/help';
+import {
+  environmentLine, githubUrl, mailtoUrl, readEnvironment, type AgentSource,
+} from '../shared/feedback';
+import { FEEDBACK_EMAIL } from '../shared/feedbackEmail';
 import { helpButton, helpPanel, richText, trailHelp } from '../ui/help';
 import { setLimitAttrs } from '../ui/limits';
 
@@ -1190,6 +1194,7 @@ function initHelp(): void {
   $('help-trouble').replaceChildren(...trouble.map(helpPanel));
 
   renderSyncGuide();
+  renderFeedback();
 }
 
 /**
@@ -1274,6 +1279,54 @@ function guideStep(step: GuideStep, i: number): HTMLLIElement {
 
   li.append(num, content);
   return li;
+}
+
+/**
+ * Help → Feedback: a card for each kind, whose buttons are plain links to a draft
+ * (`shared/feedback.ts`). The line of details every draft carries is shown under
+ * them, so nothing goes along that the user has not seen.
+ */
+function renderFeedback(): void {
+  const environment = environmentLine({
+    version: chrome.runtime.getManifest().version,
+    ...readEnvironment(navigator as AgentSource),
+  });
+  $('feedback-environment').textContent = environment;
+  $('feedback-email').textContent = FEEDBACK_EMAIL;
+
+  $('feedback-kinds').replaceChildren(...FEEDBACK_KINDS.map((kind) => {
+    const entry = FEEDBACK_HELP[kind];
+    const li = document.createElement('li');
+    li.className = 'guide-step';
+    const content = document.createElement('div');
+    content.className = 'guide-content';
+    const title = document.createElement('b');
+    title.className = 'guide-title';
+    title.textContent = entry.title;
+    const body = document.createElement('p');
+    body.className = 'guide-body';
+    body.append(...richText(entry.body));
+
+    const github = document.createElement('a');
+    github.className = 'btn';
+    github.href = githubUrl(kind, environment);
+    github.target = '_blank';
+    github.rel = 'noopener noreferrer';
+    github.textContent = `${entry.github} ↗`;
+    // No `target`: the mail app opens over the page, and a new tab would stay blank.
+    const email = document.createElement('a');
+    email.className = 'btn';
+    email.href = mailtoUrl(kind, environment);
+    email.textContent = 'Email';
+    email.setAttribute('aria-label', `Email: ${entry.title}`);
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    actions.append(github, email);
+
+    content.append(title, body, actions);
+    li.append(content);
+    return li;
+  }));
 }
 
 /* ---------------- Settings ---------------- */

@@ -618,6 +618,7 @@
           <div class="seg" role="tablist" aria-label="Help sections">
             <button type="button" class="seg-btn" role="tab" aria-selected="true" data-sections="help-section">How it works</button>
             <button type="button" class="seg-btn" role="tab" aria-selected="false" data-sections="sync-guide-section">Setting up sync</button>
+            <button type="button" class="seg-btn" role="tab" aria-selected="false" data-sections="feedback-section">Feedback</button>
           </div>
           <h2>How this works</h2>
           <p class="hint">
@@ -637,7 +638,7 @@
           <div id="help-trouble" class="helplist"></div>
         </section>
 
-        <!-- Its own section, last: a ten-step errand done once per Google account,
+        <!-- Its own section: a ten-step errand done once per Google account,
              followed with Google Cloud open beside it. The steps, links and errors
              are all SYNC_SETUP_STEPS / SYNC_TROUBLESHOOTING; the Sync tab's “Setup
              guide” button deep-links here instead of carrying a second copy. -->
@@ -653,6 +654,26 @@
 
           <h3>If Google shows an error</h3>
           <div id="sync-guide-trouble" class="helplist"></div>
+        </section>
+
+        <!-- Each button opens a draft the user sends; the extension sends nothing.
+             The cards are FEEDBACK_HELP, the drafts shared/feedback.ts. -->
+        <section id="feedback-section" hidden>
+          <h2>Feedback</h2>
+          <p class="hint">
+            Each button opens a draft for you to finish. Nothing is sent until you
+            send it.
+          </p>
+          <ul id="feedback-kinds" class="guide"></ul>
+          <p class="hint">
+            Added to your draft: <span id="feedback-environment"></span>. Nothing from
+            your profile, answers or queue is added.
+          </p>
+          <p class="hint">
+            GitHub needs a free account, and everything posted there is public, so leave
+            personal details out. Email is private; if the button opens nothing, write to
+            <b id="feedback-email"></b>.
+          </p>
         </section>
       </div>
     </main>

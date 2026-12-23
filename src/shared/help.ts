@@ -265,7 +265,7 @@ export interface GuideStep {
 /**
  * Setting up sync, written for someone who has never opened Google Cloud. Every
  * button is named as Google draws it, and every step that happens on a Google page
- * links straight to that page. Rendered as the last section of the Help tab; the
+ * links straight to that page. Rendered as a view of the Help tab; the
  * Sync tab links here rather than carrying a second copy.
  */
 export const SYNC_SETUP_STEPS: GuideStep[] = [
@@ -575,7 +575,7 @@ export const CONCEPT_HELP: Record<ConceptKey, HelpEntry> = {
       + 'project you own — nothing passes through anyone else — so the one-time errand is '
       + 'creating the client it signs in with. It is free and takes about ten minutes; '
       + 'the step-by-step guide, with a link to each Google Cloud page and the address '
-      + 'this browser needs, is “Setting up sync” at the bottom of the Help tab. The '
+      + 'this browser needs, is “Setting up sync” on the Help tab. The '
       + 'email in Your details is checked on every sync: if the account holds a different '
       + 'one, nothing is combined until you press Combine anyway, because '
       + 'picking the wrong account in Google\'s chooser is a single misclick. The secret '
@@ -677,3 +677,50 @@ export const DOT_LEGEND: Array<{ status: 'high' | 'low' | 'none'; label: string 
   { status: 'low', label: 'a guess, or nothing in your profile for it' },
   { status: 'none', label: 'a question it does not know yet' },
 ];
+
+/* ---------------- Feedback ---------------- */
+
+export const FEEDBACK_KINDS = ['problem', 'idea', 'question'] as const;
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+
+/**
+ * One kind of feedback: its card in Help → Feedback, and the draft its buttons
+ * open (`shared/feedback.ts`). `draftBody` is plain text — it lands in an email as
+ * well as in a GitHub issue, so it uses no markdown.
+ */
+export interface FeedbackHelp extends HelpEntry {
+  /** The GitHub button's words. */
+  github: string;
+  draftTitle: string;
+  draftBody: string;
+}
+
+export const FEEDBACK_HELP: Record<FeedbackKind, FeedbackHelp> = {
+  problem: {
+    title: 'Something went wrong',
+    body: 'A box filled with the wrong thing, one that stayed empty, a queue that got '
+      + 'stuck. Say which site it was, what the box asked and what happened.',
+    github: 'Report on GitHub',
+    draftTitle: 'Problem: ',
+    draftBody: 'Which site was it?\n\n\n'
+      + 'What did the box or question ask?\n\n\n'
+      + 'What happened?\n\n\n'
+      + 'What did you expect?\n\n',
+  },
+  idea: {
+    title: 'An idea',
+    body: 'Something it should do, or do differently. What you were trying to get done '
+      + 'helps more than how it should look.',
+    github: 'Suggest on GitHub',
+    draftTitle: 'Idea: ',
+    draftBody: 'What would you like it to do?\n\n\n'
+      + 'What were you trying to get done?\n\n',
+  },
+  question: {
+    title: 'A question',
+    body: 'Something these pages do not answer, or answer badly.',
+    github: 'Ask on GitHub',
+    draftTitle: 'Question: ',
+    draftBody: 'What would you like to know?\n\n',
+  },
+};

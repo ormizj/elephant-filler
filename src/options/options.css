@@ -2038,6 +2038,15 @@ input.row-tick {
   text-decoration: none;
 }
 
+/* Help → Feedback: the same cards without a number, each ending in its buttons. */
+.guide-content > .actions {
+  align-self: stretch;
+  margin-top: var(--space-2);
+}
+.guide-content > .actions > .btn {
+  text-decoration: none;
+}
+
 /* The redirect URI and its Copy button. The address is long and unbreakable, so
    the field takes the slack and scrolls inside itself rather than widening the
    card; under 640px the two stack. */

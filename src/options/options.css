@@ -2043,8 +2043,16 @@ input.row-tick {
   align-self: stretch;
   margin-top: var(--space-2);
 }
+/* Two ways to say one thing, so the two are one width. */
 .guide-content > .actions > .btn {
+  min-width: 112px;
+  text-align: center;
   text-decoration: none;
+}
+@media (max-width: 640px) {
+  .guide-content > .actions > .btn {
+    flex-basis: 0;
+  }
 }
 
 /* The redirect URI and its Copy button. The address is long and unbreakable, so

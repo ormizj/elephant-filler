@@ -686,41 +686,38 @@ export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
 /**
  * One kind of feedback: its card in Help → Feedback, and the draft its buttons
  * open (`shared/feedback.ts`). `draftBody` is plain text — it lands in an email as
- * well as in a GitHub issue, so it uses no markdown.
+ * well as in a GitHub issue, so it uses no markdown. Titles and drafts are in the
+ * first person: they are the user's own words, for the user to finish.
  */
 export interface FeedbackHelp extends HelpEntry {
-  /** The GitHub button's words. */
-  github: string;
   draftTitle: string;
   draftBody: string;
 }
 
 export const FEEDBACK_HELP: Record<FeedbackKind, FeedbackHelp> = {
   problem: {
-    title: 'Something went wrong',
-    body: 'A box filled with the wrong thing, one that stayed empty, a queue that got '
-      + 'stuck. Say which site it was, what the box asked and what happened.',
-    github: 'Report on GitHub',
+    title: 'I had a problem',
+    body: 'It filled in the wrong thing, left a box empty, or got stuck. The name of the '
+      + 'site and what the box asked help the most.',
     draftTitle: 'Problem: ',
-    draftBody: 'Which site was it?\n\n\n'
-      + 'What did the box or question ask?\n\n\n'
-      + 'What happened?\n\n\n'
-      + 'What did you expect?\n\n',
+    draftBody: 'I had a problem on this site:\n\n\n'
+      + 'I was trying to (which box or button was it?):\n\n\n'
+      + 'What happened:\n\n\n'
+      + 'What I expected:\n\n',
   },
+  // What they need before what they propose: a request for one feature hides the need.
   idea: {
-    title: 'An idea',
-    body: 'Something it should do, or do differently. What you were trying to get done '
-      + 'helps more than how it should look.',
-    github: 'Suggest on GitHub',
+    title: 'I have an idea',
+    body: 'Something it could do, or do better. Start with what you are trying to do, then '
+      + 'what would make it easier.',
     draftTitle: 'Idea: ',
-    draftBody: 'What would you like it to do?\n\n\n'
-      + 'What were you trying to get done?\n\n',
+    draftBody: 'I am trying to:\n\n\n'
+      + 'It would help if the extension could:\n\n',
   },
   question: {
-    title: 'A question',
-    body: 'Something these pages do not answer, or answer badly.',
-    github: 'Ask on GitHub',
+    title: 'I have a question',
+    body: 'Something about how it works that the Help pages do not make clear.',
     draftTitle: 'Question: ',
-    draftBody: 'What would you like to know?\n\n',
+    draftBody: 'I would like to know:\n\n',
   },
 };

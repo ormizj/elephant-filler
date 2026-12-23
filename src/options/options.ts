@@ -1312,12 +1312,13 @@ function renderFeedback(): void {
     github.href = githubUrl(kind, environment);
     github.target = '_blank';
     github.rel = 'noopener noreferrer';
-    github.textContent = `${entry.github} ↗`;
+    github.textContent = 'GitHub ↗';
+    github.setAttribute('aria-label', `GitHub: ${entry.title}`);
     // No `target`: the mail app opens over the page, and a new tab would stay blank.
     const email = document.createElement('a');
     email.className = 'btn';
     email.href = mailtoUrl(kind, environment);
-    email.textContent = 'Email';
+    email.textContent = 'Email ↗';
     email.setAttribute('aria-label', `Email: ${entry.title}`);
     const actions = document.createElement('div');
     actions.className = 'actions';

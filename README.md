@@ -417,3 +417,5 @@ the toolbar popup and the six options tabs (Queue · Profile · Questions · Set
 Sync · Help).
 
 `CLAUDE.md` is the detailed design record: every rule above, and why.
+
+Built by [Or Mizrahi](https://ormizj.com)

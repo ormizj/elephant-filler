@@ -2298,6 +2298,7 @@ test('Help → Feedback: every button is a draft for the user to send', async ()
     const repo = page.locator('#feedback-repo');
     await expect(repo).toHaveAttribute('href', 'https://github.com/ormizj/elephant-filler');
     await expect(repo).toHaveAttribute('target', '_blank');
+    await expect(repo).toHaveText('GitHub ↗');
 
     // Only the links are read: pressing one would open GitHub, or a mail app.
     const shown = (await page.locator('#feedback-environment').textContent())!;

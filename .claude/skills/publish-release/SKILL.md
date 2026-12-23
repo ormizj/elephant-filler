@@ -52,8 +52,8 @@ answers, you do not know what is live: say so and do not go on to Part B.
 | X on GitHub | LIVE | Do |
 | --- | --- | --- |
 | no | equals X | **Part B** for X |
-| no | below X, nothing shipped changed since RC | X is prepared and waiting for the upload or Google's review. Say so, make sure `chromium-filler-v<X>-store.zip` exists (`npm run package` if not), and stop |
-| no | below X, shipped code changed since RC | Ask whether X was already uploaded. If so, wait as above. If not, **Part A** with the next patch, since a number should mean one build |
+| no | below X, nothing shipped changed since RC | X is prepared and waiting for the upload or Google's review. Make sure `chromium-filler-v<X>-store.zip` exists (`npm run package` if not), give the **A3 hand-over** with its links, and stop |
+| no | below X, shipped code changed since RC | Ask whether X was already uploaded. If so, give the A3 hand-over without a zip (never rebuild X from newer code) and stop. If not, **Part A** with the next patch, since a number should mean one build |
 | no | above X | The store is ahead of this code. Report it and stop |
 | yes | any | **Part A** with the next patch if shipped code changed since RC; otherwise there is nothing to release |
 
@@ -97,11 +97,16 @@ No tag and no GitHub release yet.
 
 ### A3. Hand over
 
-Give the user:
+For a version just prepared, and for one still waiting from an earlier run. **A run that
+ends with the version not live always gives the dashboard link, written out as a URL**,
+never just "upload it to the store". Give the user:
 
-- the full path of `chromium-filler-v<version>-store.zip`, and
-  <https://chrome.google.com/webstore/devconsole> → Elephant Filler → Package → Upload
-  new package → Submit for review;
+- **Upload and submit**: <https://chrome.google.com/webstore/devconsole> → Elephant
+  Filler → Package → Upload new package → Submit for review, with the full path of
+  `chromium-filler-v<version>-store.zip`. If it was already submitted, the same page
+  shows where the review stands;
+- **What is live now**, the public page:
+  <https://chromewebstore.google.com/detail/elephant-filler-job-appli/ibdmodmpbhmemofnmgilhgealaeipkmd>;
 - anything in `design/store/LISTING.md` or `PRIVACY.md` that needs pasting, if
   permissions, data handling or the listing changed since LIVE;
 - that the version is **not released yet**, and to run `/publish-release` again once the

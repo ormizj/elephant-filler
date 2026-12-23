@@ -1033,7 +1033,8 @@ link — a prefilled GitHub issue, or a `mailto:` — that the user finishes and
 because PRIVACY.md promises the author receives nothing. A draft carries its template and
 the version/browser/system line shown on the page; never add anything from the profile,
 answers, queue or sync to it. No `labels=` in the GitHub link: it is a 404 for a user who
-may not set labels.
+may not set labels. The section's last line links to the repo itself (`#feedback-repo`,
+`REPO_URL`) — the one link there that is not a draft, so it is inline text, not a button.
 
 `src/ui/help.ts` (`helpButton`/`helpPanel`/`richText`) builds the disclosure for
 the shadow root and the light-DOM pages. **`richText` renders backticks and

@@ -58,6 +58,11 @@ h3 {
 .hint:empty {
   display: none;
 }
+/* Underlined at rest: inside a sentence, colour alone would not say it is a link. */
+.hint a {
+  color: var(--accent);
+  white-space: nowrap;
+}
 
 /* ================ Layout: one edge, one rhythm ================
  *

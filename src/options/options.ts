@@ -72,7 +72,7 @@ import {
   type ScopeLine,
 } from '../shared/help';
 import {
-  environmentLine, githubUrl, mailtoUrl, readEnvironment, type AgentSource,
+  REPO_URL, environmentLine, githubUrl, mailtoUrl, readEnvironment, type AgentSource,
 } from '../shared/feedback';
 import { FEEDBACK_EMAIL } from '../shared/feedbackEmail';
 import { helpButton, helpPanel, richText, trailHelp } from '../ui/help';
@@ -1293,6 +1293,7 @@ function renderFeedback(): void {
   });
   $('feedback-environment').textContent = environment;
   $('feedback-email').textContent = FEEDBACK_EMAIL;
+  $<HTMLAnchorElement>('feedback-repo').href = REPO_URL;
 
   $('feedback-kinds').replaceChildren(...FEEDBACK_KINDS.map((kind) => {
     const entry = FEEDBACK_HELP[kind];

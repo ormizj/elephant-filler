@@ -239,6 +239,7 @@ export function queueLeftText(inFlight: number, queued: number): string {
  * not say what happens to the tabs.
  */
 export const QUEUE_CONTROL_ARIA = {
+  start: 'Start queue — the postings waiting open in tabs, a few at a time',
   stop: 'Stop the queue — its tabs close, and their postings stay waiting',
   next: 'Next posting — this one is marked done, and the next one opens',
 } as const;

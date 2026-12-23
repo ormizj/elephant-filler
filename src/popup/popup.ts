@@ -16,7 +16,7 @@ const primary = document.getElementById('primary') as HTMLButtonElement;
 const onSwitch = document.getElementById('on') as HTMLInputElement;
 const resetBtn = document.getElementById('reset') as HTMLButtonElement;
 const openOptions = document.getElementById('open-options') as HTMLAnchorElement;
-const openQueue = document.getElementById('open-queue') as HTMLAnchorElement;
+const openQueue = document.getElementById('open-queue') as HTMLButtonElement;
 const sessionBox = document.getElementById('session')!;
 const sessionState = document.getElementById('session-state')!;
 const sessionCount = document.getElementById('session-count')!;
@@ -94,7 +94,26 @@ function render(): void {
   resetBtn.hidden = !(hasRun && filledCount > 0);
 }
 
+/**
+ * The batch the queue button would start: the one Options offers (`nextRunBatch`),
+ * while no queue runs. Undefined — nothing waits, a queue is running, or the
+ * background has not answered — and the button goes to the paste box instead.
+ */
+function startableBatch(): number | undefined {
+  if (!session || session.active || !session.progress?.queued) return undefined;
+  return session.batch;
+}
+
+/** The label changes with the act: a press that opens tabs says so first. */
+function renderQueueButton(): void {
+  const start = startableBatch() !== undefined;
+  openQueue.textContent = start ? ACTION_LABELS.startQueue : 'Queue';
+  if (start) openQueue.setAttribute('aria-label', QUEUE_CONTROL_ARIA.start);
+  else openQueue.removeAttribute('aria-label');
+}
+
 function renderSession(): void {
+  renderQueueButton();
   const p = session?.progress;
   const active = !!session?.active;
   // Only while a queue runs: a stopped one has closed its tabs, and starting a
@@ -198,14 +217,17 @@ onSwitch.addEventListener('change', async () => {
   render();
 });
 
-// The queue *is* the links, so this lands on the box you paste them into rather
-// than on the tab that happens to contain it. Opening the options page on its
-// default tab was indistinguishable from pressing Options beside it.
-openQueue.addEventListener('click', (e) => {
-  e.preventDefault();
-  chrome.runtime.sendMessage({
-    type: MSG.OPEN_OPTIONS, hash: 'queue', at: 'import-section', focus: '#urls-paste',
-  });
+// A batch waiting is started from here, the one Options' Start offers. Not
+// awaited: the background answers only once every tab has opened.
+//
+// With nothing to start, the queue *is* the links, so this lands on the box you
+// paste them into rather than on the tab that happens to contain it. Opening the
+// options page on its default tab was indistinguishable from pressing Options.
+openQueue.addEventListener('click', () => {
+  const batch = startableBatch();
+  chrome.runtime.sendMessage(batch !== undefined
+    ? { type: MSG.SESSION_START, batch }
+    : { type: MSG.OPEN_OPTIONS, hash: 'queue', at: 'import-section', focus: '#urls-paste' });
   window.close();
 });
 

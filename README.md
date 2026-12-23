@@ -294,7 +294,8 @@ is a sliding window over one batch instead:
 
 1. Options → **Queue** → pick the batch, set *Tabs at once* (default 2; 1–2 on a phone)
    → **Start queue**. That many postings open in the background, staggered rather than
-   in one burst.
+   in one burst. The popup's **Start queue** does the same for the batch Options
+   would offer; with nothing waiting it is **Queue**, and opens the box you paste links into.
 2. Each tab fills itself as usual, and its pill carries the queue too — "5 filled ·
    Queue 9/60" — so you know which tabs are the queue's. The count is the batch's. If the
    extension was switched off, starting the queue switches it on, and it goes back off

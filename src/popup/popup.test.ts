@@ -249,17 +249,52 @@ describe('queue session', () => {
     expect(document.getElementById('session-state')!.textContent).toBe('Queue running · Dec 5');
   });
 
-  // The queue *is* the links. Sending a bare OPEN_OPTIONS made this button
-  // indistinguishable from the Options one beside it — both landed on the
-  // default tab, and neither reached the box you paste into.
-  it('sends the queue button to the URL importer, not just to the options page', async () => {
-    const sent = mockSession(session());
+  const queueButton = () => document.getElementById('open-queue') as HTMLButtonElement;
+  const idle = (over: Partial<SessionState> = {}): SessionState => ({
+    active: false, batchSize: 5, batch: 1000, batchName: 'Dec 22',
+    progress: { total: 12, queued: 12, inFlight: 0, done: 0, ratio: 0 },
+    ...over,
+  });
+
+  it('starts the waiting batch, and closes', async () => {
+    const sent = mockSession(idle());
     await mountPopup(matched());
-    (document.getElementById('open-queue') as HTMLAnchorElement).click();
+    expect(queueButton().textContent).toBe(ACTION_LABELS.startQueue);
+    queueButton().click();
+    await flush();
+    expect(sent).toContainEqual({ type: MSG.SESSION_START, batch: 1000 });
+    expect(sent).not.toContainEqual(expect.objectContaining({ type: MSG.OPEN_OPTIONS }));
+    expect(window.close).toHaveBeenCalled();
+  });
+
+  // With nothing to start, the queue is the links: the press lands on the box they
+  // are pasted into, not merely on the options page (that is the button beside it).
+  it.each([
+    ['nothing waits', idle({ batch: undefined, batchName: undefined, progress: { total: 0, queued: 0, inFlight: 0, done: 0, ratio: 0 } })],
+    ['a queue is running', { ...session(), batch: 1000 }],
+    ['the background did not answer', undefined],
+    ['the background failed', { error: 'boom' } as unknown as SessionState],
+  ])('opens the URL importer when %s', async (_when, state) => {
+    const sent = mockSession(state);
+    await mountPopup(matched());
+    expect(queueButton().textContent).toBe('Queue');
+    queueButton().click();
     await flush();
     expect(sent).toContainEqual(expect.objectContaining({
       type: MSG.OPEN_OPTIONS, hash: 'queue', at: 'import-section', focus: '#urls-paste',
     }));
+    expect(sent).not.toContainEqual(expect.objectContaining({ type: MSG.SESSION_START }));
+  });
+
+  it('goes back to Queue once the batch is running, and to Start queue after a Stop', async () => {
+    mockSession(session());
+    await mountPopup(matched());
+    expect(queueButton().textContent).toBe('Queue');
+    mockSession(idle());
+    (document.getElementById('session-stop') as HTMLButtonElement).click();
+    await flush();
+    await flush();
+    expect(queueButton().textContent).toBe(ACTION_LABELS.startQueue);
   });
 });
 
@@ -343,7 +378,7 @@ describe('sync line', () => {
     await mountPopup(matched());
     expect(line().hidden).toBe(false);
     expect(line().textContent).toContain('Synced · 3 min ago');
-    expect(line().querySelector('.cf-dot')!.className).toBe('cf-dot info');
+    expect(line().querySelector('.cf-dot')!.className).toBe('cf-dot accent');
   });
 
   it('says a failure as a failure', async () => {

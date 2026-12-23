@@ -7,7 +7,7 @@ export default defineManifest({
   // of extension names. The zips and the element ids kept the old one.
   name: 'Elephant Filler: Job Applications',
   short_name: 'Elephant Filler',
-  version: '1.0.0',
+  version: '1.0.1',
   description: 'Fills job application forms on any site as they appear, learns from the answers you type, and never submits for you.',
   // `identity` is for syncing through a Google Drive app folder (see
   // src/shared/syncConfig.ts). `alarms` is for one thing: trying a sync again that failed

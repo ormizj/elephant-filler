@@ -17,6 +17,7 @@ import {
 } from './sync';
 import { handleStorageChange } from './autoSync';
 import { openOptions } from './openOptions';
+import { groupToOpenIn } from './tabGroup';
 
 const LOG = '[chromium-filler:bg]';
 
@@ -89,8 +90,9 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
     return true;
   }
   if (msg.type === MSG.SESSION_START) {
-    // The tab Start was pressed in says which tab group the queue opens in.
-    startSession(msg.batchSize, msg.batch, sender.tab?.groupId).then(sendResponse).catch((e) => sendResponse({ error: String(e) }));
+    // The tab Start was pressed in — or, from the popup, the one in front — says
+    // which tab group the queue opens in.
+    groupToOpenIn(sender.tab).then((group) => startSession(msg.batchSize, msg.batch, group)).then(sendResponse).catch((e) => sendResponse({ error: String(e) }));
     return true;
   }
   if (msg.type === MSG.SESSION_STOP) {

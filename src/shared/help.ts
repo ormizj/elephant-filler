@@ -490,7 +490,8 @@ export const CONCEPT_HELP: Record<ConceptKey, HelpEntry> = {
     short: 'A fixed number of job tabs at a time, one batch at a time.',
     body: 'A queue runs one batch, keeping a fixed number of its job tabs open — not all of '
       + 'them. Each one you finish, by closing or skipping it, opens the next posting waiting '
-      + 'in the batch. Stop it from a queue tab’s chip, the review card, the popup or here: '
+      + 'in the batch. Start it here or from the popup, and stop it here, from the popup or '
+      + 'from the review card on a queue tab: '
       + 'Stop closes the tabs the queue opened and opens nothing more, and their postings stay '
       + 'waiting — anything half typed on those pages is lost. A form you opened from one of '
       + 'them stays open. Start the batch again and it carries on, its count where it was. If '

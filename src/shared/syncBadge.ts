@@ -14,11 +14,11 @@ import { timeAgo } from './timeText';
 
 export type SyncBadgeState = 'synced' | 'running' | 'failed' | 'retrying' | 'never';
 
-export type SyncBadgeTone = 'info' | 'err' | 'idle';
+export type SyncBadgeTone = 'accent' | 'err' | 'idle';
 
-/** The dot's class: `info` blue ✓, `err` red ✕, `idle` grey — (`primitives.css`). */
+/** The dot's class: `accent` clay ✓, `err` red ✕, `idle` grey — (`primitives.css`). */
 export const SYNC_BADGE_TONE: Record<SyncBadgeState, SyncBadgeTone> = {
-  synced: 'info',
+  synced: 'accent',
   running: 'idle',
   failed: 'err',
   // Not red: red is the failure that waits for the user, and this one does not.

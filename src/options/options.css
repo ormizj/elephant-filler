@@ -320,9 +320,9 @@ body[data-scroll~='down'] .scrollfade {
 }
 
 /**
- * The sync badge: a `.chip` that is a link to the Sync tab. Its tone comes from
- * the chip (`info`/`err`) and its shape from the dot inside it, so it is never
- * colour alone. The text may shorten on a narrow screen; the dot never does.
+ * The sync badge: a `.chip` that is a link to the Sync tab. The chip is
+ * plain unless a sync failed (`err`); the dot inside it carries the state in colour
+ * and shape, so it is never colour alone. The text may shorten on a narrow screen; the dot never does.
  */
 .sync-badge {
   text-decoration: none;

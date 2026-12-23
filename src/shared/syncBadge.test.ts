@@ -39,19 +39,19 @@ describe('syncBadgeState — what the badge says about this browser\'s sync', ()
 describe('syncBadge — the words and the tone', () => {
   it('says how long ago it synced', () => {
     expect(syncBadge({ ...on, lastSyncAt: NOW - 2 * 60_000 }, NOW)).toEqual({
-      state: 'synced', tone: 'info', text: 'Synced · 2 min ago',
+      state: 'synced', tone: 'accent', text: 'Synced · 2 min ago',
     });
   });
 
   it('words and tones every state — status is never colour alone', () => {
     for (const state of Object.keys(SYNC_BADGE_TEXT) as Array<keyof typeof SYNC_BADGE_TEXT>) {
       expect(SYNC_BADGE_TEXT[state].length).toBeGreaterThan(0);
-      expect(['info', 'err', 'idle']).toContain(SYNC_BADGE_TONE[state]);
+      expect(['accent', 'err', 'idle']).toContain(SYNC_BADGE_TONE[state]);
     }
   });
 
-  it('is blue when synced and red when it failed', () => {
-    expect(SYNC_BADGE_TONE).toEqual({ synced: 'info', failed: 'err', retrying: 'idle', running: 'idle', never: 'idle' });
+  it('is the accent when synced and red when it failed', () => {
+    expect(SYNC_BADGE_TONE).toEqual({ synced: 'accent', failed: 'err', retrying: 'idle', running: 'idle', never: 'idle' });
   });
 
   it('is null when there is nothing to show', () => {

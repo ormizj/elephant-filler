@@ -3149,7 +3149,9 @@ async function initSyncBadge(): Promise<void> {
       : null;
     badge.hidden = !shown;
     if (!shown) return;
-    badge.className = `chip cf-sync sync-badge ${shown.tone === 'idle' ? '' : shown.tone}`.trim();
+    // Only a failure tints the chip: in step is the normal state, and the accent's
+    // tint is too close to the failure's red.
+    badge.className = `chip cf-sync sync-badge${shown.tone === 'err' ? ' err' : ''}`;
     dot.className = `cf-dot ${shown.tone}`;
     text.textContent = shown.text;
     const why = (shown.state === 'failed' || shown.state === 'retrying') && state?.lastError ? `: ${state.lastError}` : '';

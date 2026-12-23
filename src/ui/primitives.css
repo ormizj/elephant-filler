@@ -304,10 +304,10 @@ select:not([multiple]) {
   --i: var(--icon-alert);
 }
 
-/* The sync badge's two outcomes: in step (blue, apart from the green of a filled
-   field) and failed — a real fault, so the red and the cross. */
-.cf-dot.info {
-  background: var(--info);
+/* The sync badge's two outcomes: in step (the accent, apart from the green of a
+   filled field) and failed — a real fault, so the red and the cross. */
+.cf-dot.accent {
+  background: var(--accent);
   --i: var(--icon-check);
 }
 .cf-dot.err {
@@ -966,11 +966,6 @@ select:not([multiple]) {
   background: var(--ok-weak);
   border-color: transparent;
   color: var(--ok);
-}
-.chip.info {
-  background: var(--info-weak);
-  border-color: transparent;
-  color: var(--info);
 }
 .chip.warn {
   background: var(--warn-weak);

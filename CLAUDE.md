@@ -721,10 +721,12 @@ the tabs), `pillQueueText`, `queueStateText(state, batchName)`, `queueCountText`
 - **Popup** — the on/off switch in the header (the same act as the card's; off
   reads "Paused on this browser"), Fill (100%, or "Show report" when the card is
   folded — it fills one page even while paused), then Queue · Options in equal
-  halves, never hidden; "Reset this page" under the
+  halves, never hidden — Queue is **Start queue** while a batch waits and no queue runs
+  (`startableBatch`: the one Options' Start offers),
+  else the way to the paste box; "Reset this page" under the
   detail line once something was filled; the queue block (while the queue runs, on
   any tab) with Stop queue across it — no Skip or Next, which live on the posting's
-  pill; the popup stays open on a Stop. Queue deep-links to the URL importer. The footer carries the
+  pill; the popup stays open on a Stop. With nothing to start, Queue deep-links to the URL importer. The footer carries the
   sync line (below) once an account is connected.
 - **Options** — six tabs: Queue · Profile · Questions · Settings · Sync · Help,
   following the `tab-`/`panel-` id convention (deep-linking comes free:
@@ -826,8 +828,9 @@ the tabs), `pillQueueText`, `queueStateText(state, batchName)`, `queueCountText`
   the state (`syncBadgeState`, pure) and `labels.SYNC_BADGE_TEXT` words it; shown
   only with sync on and an account connected **or a failure standing** — Google
   expiring the sign-in drops the tokens, so hiding the badge while not connected hid
-  the one failure that needs the user. Blue ✓ (`info`) is synced, red ✕ (`err`) is
-  failed, and `.cf-dot.idle` (a grey dash) the two neutral states; green stays the
+  the one failure that needs the user. A clay ✓ (`.cf-dot.accent`) on a plain chip is
+  synced — the normal state recedes, and a clay tint would pass for the red — red ✕
+  (`err`, the one tinted chip) is failed, and `.cf-dot.idle` (a grey dash) the two neutral states; green stays the
   colour of a filled field. Pressing it opens the Sync tab's Sync view, where
   **`#sync-problem`** says why under the account line until a sync succeeds or the
   user connects (with Combine anyway for an email mismatch alone). `lastError` is
@@ -1249,7 +1252,7 @@ keeps the flag; a switch that was already on is never touched.
 
 **The queue keeps to its tab group**: `tabs.create` from the worker opens outside any group, so
 `topUp` puts each tab into the one the queue is in — `queueGroup` in
-`chrome.storage.session`, set by a Start pressed in a grouped tab (`sender.tab.groupId`)
+`chrome.storage.session`, set by a Start pressed in a grouped tab, or in the popup over one (`groupToOpenIn`)
 and by `onTabGrouped` (`tabs.onUpdated`) when the user groups the queue's tabs. One
 tab dragged out moves nothing while another is still in the group; the last one out
 takes the queue along. A closing tab may be reported as leaving its group, so a tab

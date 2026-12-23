@@ -1198,6 +1198,8 @@ test('Popup: opens at a usable width (no vw sliver) and renders cleanly', async 
 });
 
 test('Popup: Queue and Options share one row beside the switch, and Queue opens the importer', async () => {
+  // With postings waiting the button would start them instead.
+  await seedJobUrls([]);
   const page = await context.newPage();
   await page.setViewportSize({ width: 360, height: 600 });
   await page.goto(`chrome-extension://${extId}/src/popup/popup.html`);
@@ -1417,7 +1419,9 @@ test('Tab groups: whatever the extension opens joins the group of the tab it was
     await form.close();
 
     // The popup, on a tab of its own here (it closes itself on the press, so it is
-    // counted out by hand): Queue opens a page in the group.
+    // counted out by hand): Queue opens a page in the group. Nothing waiting, or it
+    // would start the queue.
+    await seedJobUrls([]);
     const popup = await context.newPage();
     await popup.goto(`chrome-extension://${extId}/src/popup/popup.html`);
     await intoGroup(popup);
@@ -1510,6 +1514,43 @@ test('Session: a posting the queue opens joins the tab group the queue is in', a
   } finally {
     await options.evaluate((type) => chrome.runtime.sendMessage({ type }), MSG.SESSION_STOP as string);
     await Promise.all(jobTabs().map((p) => p.close()));
+    await options.close();
+  }
+});
+
+test('Session: the popup starts the waiting batch, in the tab group it was pressed in', async () => {
+  test.setTimeout(60_000);
+  const at = Date.now();
+  await seedJobUrls(batchEntries(queueSeedUrls().slice(0, 1), at));
+  const jobTabs = (): Page[] => context.pages().filter((p) => p.url().includes('quick-board.html?job=plain&n='));
+  // The popup closes itself on the press, so the asking is done from a page beside it.
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extId}/src/options/options.html`);
+  await options.waitForFunction(() => document.body.dataset.ready === '1');
+  const popup = await context.newPage();
+  try {
+    await popup.goto(`chrome-extension://${extId}/src/popup/popup.html`);
+    // Options stays in the group: the popup is a tab here and closes on the press, and
+    // a group goes with its last tab.
+    const group = await options.evaluate(async () => (
+      chrome.tabs.group({ tabIds: (await chrome.tabs.getCurrent())!.id! })
+    ));
+    await popup.evaluate(async (groupId) => {
+      await chrome.tabs.group({ groupId, tabIds: (await chrome.tabs.getCurrent())!.id! });
+    }, group);
+    await expect(popup.locator('#open-queue')).toHaveText('Start queue');
+    await popup.locator('#open-queue').click();
+    await expect.poll(() => options.evaluate(async () => {
+      const { queueTabs = {} } = await chrome.storage.session.get('queueTabs') as { queueTabs?: Record<string, string> };
+      const tabs = await Promise.all(Object.keys(queueTabs).map((id) => chrome.tabs.get(Number(id)).catch(() => undefined)));
+      return tabs.map((t) => t?.groupId);
+    }), { timeout: 20_000 }).toEqual([group]);
+    const state = await options.evaluate((type) => chrome.runtime.sendMessage({ type }), MSG.SESSION_STATE as string);
+    expect(state).toMatchObject({ active: true, batch: at });
+  } finally {
+    await options.evaluate((type) => chrome.runtime.sendMessage({ type }), MSG.SESSION_STOP as string);
+    await Promise.all(jobTabs().map((p) => p.close()));
+    if (!popup.isClosed()) await popup.close();
     await options.close();
   }
 });

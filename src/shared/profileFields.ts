@@ -1,6 +1,6 @@
 /**
- * The fields a value can come from — the ones built in (six of them the derived parts
- * of a phone number), and whatever the user added — as one catalog. Every surface that names a field, offers a list of them,
+ * The fields a value can come from — the ones built in (some of them derived: the parts
+ * of a phone number, the shapes of a salary), and whatever the user added — as one catalog. Every surface that names a field, offers a list of them,
  * or looks a value up goes through here, so a custom field is a field everywhere
  * and not a special case at each call site.
  */
@@ -9,6 +9,7 @@ import type { CustomField, CustomFieldKind, FieldId, FieldKey, Profile, TextFiel
 import { FIELD_LABELS, FIELD_ORDER } from './fieldKeys';
 import { fingerprint, phraseIn } from './questionText';
 import { derivePhoneParts, isPhonePart } from './phoneParts';
+import { isSalaryField, salaryValue } from './salary';
 
 export const CUSTOM_PREFIX = 'c_';
 
@@ -46,16 +47,20 @@ export function fieldLabel(profile: Profile, id: FieldId): string {
 }
 
 /**
- * A field whose value is read off others rather than kept: the parts of a phone
- * number. It is never written — not from the Options form, and never from a page.
+ * A field no page ever writes: the parts of a phone number, read off the numbers, and
+ * the salary, read off the amounts kept in Options in the shape a box asks for.
  */
 export function isDerivedField(id: FieldId): boolean {
-  return isPhonePart(id);
+  return isPhonePart(id) || isSalaryField(id);
 }
 
-/** The text a field fills with. `undefined` for the two documents and for nothing set. */
+/**
+ * The text a field fills with. `undefined` for the two documents and for nothing set.
+ * A salary is what a plain text box gets; a real box's own is `salaryValue` for it.
+ */
 export function fieldValue(profile: Profile, id: FieldId): string | undefined {
   if (isPhonePart(id)) return derivePhoneParts(profile.values.phone, profile.values.phoneLocal)[id];
+  if (isSalaryField(id)) return salaryValue(profile, id, { numeric: false });
   const v = isCustomId(id) ? custom(profile, id)?.value : profile.values[id as TextFieldKey];
   return v != null && v !== '' ? v : undefined;
 }

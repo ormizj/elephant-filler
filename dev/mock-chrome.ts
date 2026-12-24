@@ -73,7 +73,7 @@ function seedIfEmpty(): void {
   const all = readAll();
   // Versioned: bump it whenever the seed's shape changes, or a browser that ran the
   // harness before keeps the old store and shows none of the new data.
-  const mode = FRESH ? 'fresh' : LONG ? 'long-v2' : 'full-v14';
+  const mode = FRESH ? 'fresh' : LONG ? 'long-v2' : 'full-v15';
   // Keyed on the mode, not on a bare flag: the two share one localStorage, so
   // `?state=fresh` would otherwise inherit whatever the last page seeded — and
   // the page after it would inherit the empty store.
@@ -92,6 +92,11 @@ function seedIfEmpty(): void {
         phoneLocal: '(555) 123-4567',
         city: 'London',
         coverLetter: 'I love building widgets.',
+        salaryMonthlyMin: '25,000',
+        salaryMonthlyMax: '30,000',
+        salaryYearlyMin: '300,000',
+        salaryYearlyMax: '360,000',
+        salaryCurrency: 'ILS',
         additionalInfo: 'Available from March; happy to relocate within Europe.',
       },
       keywords: { firstName: ['christian name'] },
@@ -417,6 +422,15 @@ function backgroundReply(
   },
 ): unknown {
   switch (msg?.type) {
+    case MSG.NEED_RATES:
+      writeAll({
+        ...readAll(),
+        exchangeRates: {
+          at: Date.now(),
+          perEuro: { EUR: 1, USD: 1.0686, GBP: 0.8364, ILS: 3.5426, CAD: 1.5356, AUD: 1.6437, CHF: 0.9249, INR: 99.1 },
+        },
+      });
+      return { ok: true };
     case MSG.SYNC_STATE:
       return fakeSyncState();
     case MSG.SYNC_SET_CLIENT: {

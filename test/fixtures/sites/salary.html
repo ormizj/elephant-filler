@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PayHR — Data Engineer</title>
+    <style>
+      body { font: 15px/1.6 system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
+      label, legend { display: block; margin: 12px 0 4px; font-weight: 600; }
+      .pay { display: flex; gap: 8px; }
+      input, select { padding: 8px; font: inherit; }
+    </style>
+  </head>
+  <body>
+    <!--
+      The expected salary, one shape at a time (`?ask=`), because a form asks once:
+        text     a box to write in          number   one box for a number
+        annual   the yearly amount          range    From / To under a legend, with
+        usd      a list already on USD               currency and period lists
+        net      net pay
+      Every one also asks for the current salary, which is never the expected one.
+    -->
+    <h1>Data Engineer — PayHR</h1>
+    <form>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" />
+      <label for="now">Current salary</label>
+      <input id="now" name="current_salary" />
+      <div id="ask"></div>
+      <button type="submit">Submit application</button>
+    </form>
+    <script>
+      const ASKS = {
+        text: '<label for="pay">What are your salary expectations?</label><input id="pay" name="q1" />',
+        number: '<label for="pay">Expected salary</label><input id="pay" name="q1" type="number" />',
+        annual: '<label for="pay">Expected annual salary</label><input id="pay" name="q1" />',
+        net: '<label for="pay">Expected net salary</label><input id="pay" name="q1" />',
+        usd: `<label for="pay">Minimum salary</label><div class="pay"><input id="pay" name="q1" />
+          <select id="currency" name="q2" aria-label="Currency"><option selected>USD</option><option>ILS</option></select></div>`,
+        range: `<fieldset><legend>Expected salary</legend><div class="pay">
+          <label>From <input id="from" name="q1" type="number" /></label>
+          <label>To <input id="to" name="q2" type="number" /></label>
+          <label>Currency <select id="currency" name="q3"><option value="">Select…</option>
+            <option value="usd">US Dollar ($)</option><option value="ils">Israeli New Shekel (₪)</option></select></label>
+          <label>Per <select id="period" name="q4"><option value="">Select…</option>
+            <option value="h">Hour</option><option value="m">Month</option><option value="y">Year</option></select></label>
+          </div></fieldset>`,
+      };
+      const ask = new URLSearchParams(location.search).get('ask');
+      document.getElementById('ask').innerHTML = ASKS[ask] || ASKS.text;
+    </script>
+  </body>
+</html>

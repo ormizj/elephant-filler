@@ -510,6 +510,71 @@ test('ThreeBox: a US number fills three boxes; one that does not split that way 
   }
 });
 
+const SALARY = {
+  salaryMonthlyMin: '25,000', salaryMonthlyMax: '30,000', salaryYearlyMin: '300,000', salaryYearlyMax: '360,000', salaryCurrency: 'ILS',
+};
+
+async function keepSalary(): Promise<void> {
+  await onExtensionPage((p) => p.evaluate(async ([profile, salary]) => {
+    await chrome.storage.local.set({
+      profile: { ...profile, values: { ...profile.values, ...salary } },
+      exchangeRates: { at: Date.now(), perEuro: { EUR: 1, USD: 1, ILS: 3.6 } },
+    });
+  }, [PROFILE, SALARY] as const));
+}
+
+test('PayHR: the expected salary goes in the way each form asks, and never for the current one', async () => {
+  await clearLearning();
+  await keepSalary();
+  const page = await context.newPage();
+  const open = async (id: string) => {
+    await page.goto(urlFor(id));
+    await expect(page.locator('#email')).toHaveValue('ada@example.com', { timeout: 20_000 });
+  };
+  try {
+    await open('salary-text');
+    await expect(page.locator('#pay')).toHaveValue('25,000–30,000 ILS per month');
+    await expect(page.locator('#now')).toHaveValue('');
+    await open('salary-annual');
+    await expect(page.locator('#pay')).toHaveValue('300,000–360,000 ILS per year');
+    await open('salary-range');
+    await expect(page.locator('#from')).toHaveValue('25000');
+    await expect(page.locator('#to')).toHaveValue('30000');
+    await expect(page.locator('#currency')).toHaveValue('ils');
+    await expect(page.locator('#period')).toHaveValue('m');
+    // In dollars, at a stored rate (a fresh one, so nothing is fetched): 25,000 / 3.6.
+    await open('salary-usd');
+    await expect(page.locator('#pay')).toHaveValue('6900');
+    for (const id of ['salary-number', 'salary-net']) {
+      await open(id);
+      await page.waitForTimeout(800);
+      await expect(page.locator('#pay'), id).toHaveValue('');
+    }
+  } finally {
+    await page.close();
+    await resetProfile();
+  }
+});
+
+test('PayHR: one number for a range is yours to answer, and your minimum is remembered on every site', async () => {
+  await clearLearning();
+  await keepSalary();
+  const page = await context.newPage();
+  try {
+    await page.goto(urlFor('salary-number'));
+    await expect(page.locator('#email')).toHaveValue('ada@example.com', { timeout: 20_000 });
+    await answer(page.locator('#pay'), '25000');
+    await expect.poll(async () => (await readLessons()).map((l) => l.target)).toEqual([{ field: 'salaryMin' }]);
+    await page.goto(urlFor('salary-number-elsewhere'));
+    await expect(page.locator('#pay')).toHaveValue('25000', { timeout: 20_000 });
+    expect((await readProfile()).values.salaryMonthlyMin).toBe('25,000');
+  } finally {
+    await page.close();
+    await clearLearning();
+    await resetProfile();
+  }
+});
+
 test('TwoScripts: the English boxes take the Latin name, the Hebrew ones the name as written', async () => {
   const page = await context.newPage();
   try {
@@ -3352,6 +3417,78 @@ test('Options: Mark done marks the ticked waiting postings — past ten Open and
     await expect(page.locator('#postings-result-text')).toHaveText('Marked 10 postings done');
     await expect.poll(async () => (await statuses(page)).filter((s) => s === 'done').length).toBe(10);
   });
+});
+
+test('Options: the salary has its own heading, shows what forms get, and saves with the form', async () => {
+  await onExtensionPage(async (page) => {
+    await page.click('#tab-profile');
+    const group = page.locator('#salary-fields');
+    await expect(page.locator('#salary-heading')).toHaveText('Expected salary');
+    await expect(group.locator('#salary-split')).toBeHidden();
+    await group.getByLabel('Monthly minimum').fill('25k');
+    await group.getByLabel('Monthly maximum').fill('30,000');
+    await group.locator('[data-field="salaryCurrency"]').selectOption('ILS');
+    await expect(group.locator('#salary-split')).toContainText('25,000–30,000 ILS per month');
+    await group.getByLabel('Monthly maximum').fill('20,000');
+    await expect(group.locator('#salary-split')).toContainText('The minimum is above the maximum');
+    await group.getByLabel('Monthly maximum').fill('30,000');
+    await page.click('#save-profile');
+    await expect(page.locator('#profile-status')).toContainText('Saved');
+  });
+  const { values } = await readProfile();
+  expect(values).toMatchObject({ salaryMonthlyMin: '25k', salaryMonthlyMax: '30,000', salaryCurrency: 'ILS' });
+  expect(values.salaryDefaultPeriod).toBeUndefined();
+  await resetProfile();
+});
+
+test('Options: a currency picked under the salary shows its rate, and Choose a currency puts it away', async () => {
+  await keepSalary();
+  await onExtensionPage(async (page) => {
+    await page.click('#tab-profile');
+    const pick = page.locator('#rates-pick');
+    const result = page.locator('#rates-result');
+    await expect(page.locator('#rates-note')).toContainText('converted at the day’s rate');
+    await expect(page.locator('#rates-pick-label')).toHaveText('Convert from ILS to');
+    await expect(pick.locator('option:checked')).toHaveText('Choose a currency');
+    await expect(pick.locator('option[value="ILS"]')).toHaveCount(0);
+    await expect(result).toBeHidden();
+    await pick.selectOption('USD');
+    await expect(result).toContainText('1 USD = 3.60 ILS');
+    await expect(result).toContainText('6,900–8,400 USD');
+    await pick.selectOption('GBP');
+    await expect(result).toContainText('There is no rate for GBP');
+    await pick.selectOption('EUR');
+    await expect(result).toContainText('6,900–8,400 EUR');
+    // Only a look: nothing to save.
+    await expect(page.locator('#profile-savebar')).toBeHidden();
+    // Another currency above, as chosen and before it is saved.
+    const ours = page.locator('[data-field="salaryCurrency"]');
+    await ours.selectOption('USD');
+    await expect(page.locator('#rates-pick-label')).toHaveText('Convert from USD to');
+    await expect(pick).toHaveValue('EUR');
+    await expect(result).toContainText('1 EUR = 1.00 USD');
+    // The one picked is now the user's own: nothing to convert to.
+    await ours.selectOption('EUR');
+    await expect(pick).toHaveValue('');
+    await expect(result).toBeHidden();
+    await pick.selectOption('ILS');
+    await expect(result).toBeVisible();
+    await pick.selectOption({ label: 'Choose a currency' });
+    await expect(result).toBeHidden();
+    // The note is the last line of the amounts' own block, as close as they are to each other.
+    const gap = await page.evaluate(() => {
+      const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      return box('#rates-note').top - box('#salary-split .split-lines').bottom;
+    });
+    expect(gap).toBeLessThanOrEqual(8);
+    // No salary: nothing to convert, so no list.
+    for (const key of ['salaryMonthlyMin', 'salaryMonthlyMax', 'salaryYearlyMin', 'salaryYearlyMax']) {
+      await page.locator(`[data-field="${key}"]`).fill('');
+    }
+    await expect(pick).toBeHidden();
+    await page.click('#save-profile');
+  });
+  await resetProfile();
 });
 
 test('Options: the phone numbers have their own heading in Your details, and save with the form', async () => {

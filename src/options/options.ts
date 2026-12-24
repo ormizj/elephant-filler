@@ -25,6 +25,9 @@ import {
 // the same trick the dev harness uses. A mock of it would only ever be a lie
 // about the thing being configured.
 import { FillerModal, type ModalCallbacks, type ModalData } from '../content/modal/modal';
+import { isPhonePart } from '../shared/phoneParts';
+import { CURRENCY_CODES, currencyNames } from '../shared/salary';
+import { getRates, type ExchangeRates } from '../shared/exchange';
 import { FIELD_ORDER, FIELD_LABELS, LONG_TEXT_FIELDS } from '../shared/fieldKeys';
 import { fieldLabel, fieldValue, isDerivedField, newCustomField } from '../shared/profileFields';
 import { dropField, forget, lessonsFor } from '../shared/lessons';
@@ -59,7 +62,7 @@ import {
   postingLine, postingsActionText, postingsGoText, postingsSummary,
   postingsConfirmButton, postingsConfirmText, postingsResultText, postingsUndoneText,
   ADD_MISSING_TEXT, addedToListText, alreadyAnsweredText, LIST_CONFIRM_BUTTON, listConfirmText, listCountText, listGoText, listResultText, listUndoneText,
-  phoneSplitLines,
+  RATES_TEXT, phoneSplitLines, rateLines, salaryLines, type SplitLine,
 } from '../shared/labels';
 import { formatDay, formatDayTime, formatTime, relativeDay } from '../shared/timeText';
 import { syncBadge } from '../shared/syncBadge';
@@ -332,7 +335,7 @@ function initScrollFade(): void {
  * letter's own section — and the old "collect everything, replace `values`"
  * would have had each of them delete the other's field on save.
  */
-async function saveValues(inputs: Iterable<HTMLInputElement | HTMLTextAreaElement>): Promise<void> {
+async function saveValues(inputs: Iterable<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>): Promise<void> {
   const current = await getProfile();
   const values: Profile['values'] = { ...current.values };
   for (const el of inputs) {
@@ -385,7 +388,7 @@ async function initProfile(): Promise<void> {
   // you read afterwards. The two documents are excluded — each has its own
   // section below, because each is a file as well as (or instead of) a value.
   // The parts of a phone number are not kept — they are read off the two numbers,
-  // and shown under them as they split (`phoneSplitBlock`). The two numbers have a
+  // and shown under them as they split (`splitBlock`). The two numbers have a
   // heading of their own, but share the form's one Save.
   // The names first, under their own heading; then everything else in report order.
   const fields = [...NAME_FIELDS, ...FIELD_ORDER.filter((f) => !NAME_FIELDS.includes(f))];
@@ -406,55 +409,199 @@ async function initProfile(): Promise<void> {
     input.value = profile.values[key] ?? '';
     label.appendChild(input);
     (NAME_FIELDS.includes(field) ? nameGrid : PHONE_FIELDS.has(field) ? phoneGrid : container).appendChild(label);
-    if (field === 'phoneLocal') phoneGrid.appendChild(phoneSplitBlock(phoneGrid));
+    if (field === 'phoneLocal') phoneGrid.appendChild(
+      splitBlock(phoneGrid, 'phone-split', CONCEPT_HELP.phoneParts, (v) => phoneSplitLines(v('phone'), v('phoneLocal'))),
+    );
   }
 
+  const salaryGrid = $('salary-fields');
+  const salaryHint = $('salary-hint');
+  salaryHint.textContent = CONCEPT_HELP.salary.short ?? '';
+  buildSalaryFields(salaryGrid, profile.values);
+  salaryGrid.appendChild(splitBlock(salaryGrid, 'salary-split', CONCEPT_HELP.salary, () => salaryLines(salaryTyped(salaryGrid))));
+  initRates(salaryGrid);
+
   bindSavebar(form, savebar, async () => {
-    await saveValues(form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-field]'));
+    await saveValues(form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-field]'));
     setStatus($('profile-status'), 'Saved', 'ok');
   });
 }
 
-/**
- * How the two numbers above split, for a form that asks for a dial code or a prefix
- * in a box of its own — redrawn as either number is typed, so moving a space shows
- * its effect before anything is saved. A caption over a row of text, so not a label.
- */
-function phoneSplitBlock(form: HTMLElement): HTMLElement {
-  const block = document.createElement('div');
-  block.className = 'field wide phone-split';
-  block.id = 'phone-split';
-  const title = document.createElement('span');
-  title.className = 'field-label phone-split-title';
-  title.textContent = CONCEPT_HELP.phoneParts.title;
-  const lines = document.createElement('ul');
-  lines.className = 'phone-split-lines';
-  block.append(title, lines);
-  attachHelp(title, CONCEPT_HELP.phoneParts);
+/** One line of what a kind of box, or a currency, gets. */
+function splitLine(line: SplitLine): HTMLLIElement {
+  const li = document.createElement('li');
+  const name = document.createElement('span');
+  name.className = 'split-label';
+  name.textContent = line.label;
+  const text = document.createElement('span');
+  text.className = line.ok ? 'split-parts' : 'split-parts split-none';
+  text.textContent = line.text;
+  li.append(name, text);
+  return li;
+}
 
-  const value = (key: string) => form.querySelector<HTMLInputElement>(`[data-field="${key}"]`)?.value ?? '';
+/**
+ * What forms will get from the values above it, redrawn as they are typed — so moving a
+ * space in a phone number, or a figure of the salary, shows its effect before anything
+ * is saved. A caption over lines of text, so not a label.
+ */
+function splitBlock(
+  form: HTMLElement, id: string, help: HelpEntry, linesFor: (value: (key: TextFieldKey) => string) => SplitLine[],
+): HTMLElement {
+  const block = document.createElement('div');
+  block.className = 'field wide';
+  block.id = id;
+  const title = document.createElement('span');
+  title.className = 'field-label';
+  title.textContent = help.title;
+  const lines = document.createElement('ul');
+  lines.className = 'split-lines';
+  block.append(title, lines);
+  attachHelp(title, help);
+
+  const value = (key: TextFieldKey) =>
+    form.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-field="${key}"]`)?.value ?? '';
   const draw = () => {
-    const split = phoneSplitLines(value('phone'), value('phoneLocal'));
+    const split = linesFor(value);
     block.hidden = split.length === 0;
-    lines.replaceChildren(...split.map((line) => {
-      const li = document.createElement('li');
-      const name = document.createElement('span');
-      name.className = 'phone-split-label';
-      name.textContent = line.label;
-      const text = document.createElement('span');
-      text.className = line.ok ? 'phone-split-parts' : 'phone-split-parts phone-split-none';
-      text.textContent = line.text;
-      li.append(name, text);
-      return li;
-    }));
+    lines.replaceChildren(...split.map(splitLine));
   };
-  form.addEventListener('input', (e) => {
-    const key = (e.target as HTMLElement).dataset?.field;
-    if (key === 'phone' || key === 'phoneLocal') draw();
-  });
-  // Drawn once the two boxes exist: this block is appended after the local one.
+  form.addEventListener('input', draw);
+  // Drawn once its boxes exist: this block may be added before the last of them.
   queueMicrotask(draw);
   return block;
+}
+
+/** The salary as the form holds it now, saved or not. */
+function salaryTyped(grid: HTMLElement): Profile['values'] {
+  return Object.fromEntries([...grid.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-field]')]
+    .map((el) => [el.dataset.field, el.value]));
+}
+
+/**
+ * The note that a salary is converted for a form asking in another currency, and a list
+ * to see it in one: nothing shown while it says "Choose a currency". The rates are fetched when
+ * a currency is picked (at most once a day, by the worker), against the one chosen above.
+ */
+function initRates(grid: HTMLElement): void {
+  const status = $('rates-status');
+  const result = $('rates-result');
+  const pick = $<HTMLSelectElement>('rates-pick');
+  let rates: ExchangeRates | undefined;
+  // The last line of the block above it: it is about those amounts, and goes with them.
+  const block = $('salary-split');
+  const note = document.createElement('p');
+  note.id = 'rates-note';
+  note.className = 'hint';
+  block.append(note);
+  note.textContent = CONCEPT_HELP.conversion.short ?? '';
+  attachHelp(note, CONCEPT_HELP.conversion);
+
+  // Every currency but the one chosen above, which the rates are against.
+  let listedFor: string | undefined;
+  const list = (ours: string) => {
+    if (listedFor === ours) return;
+    listedFor = ours;
+    const before = pick.value;
+    const others = (codes: readonly string[]) => codes.filter((c) => c !== ours).map(currencyOption);
+    pick.replaceChildren(new Option(RATES_TEXT.choose, ''), ...others(COMMON_CURRENCIES), document.createElement('hr'),
+      ...others(CURRENCY_CODES.filter((c) => !COMMON_CURRENCIES.includes(c))));
+    pick.value = before === ours ? '' : before;
+    $('rates-pick-label').textContent = RATES_TEXT.pick(ours);
+  };
+  const draw = () => {
+    const values = salaryTyped(grid);
+    const ours = values.salaryCurrency ?? '';
+    list(ours);
+    // With no salary there is nothing to convert. The block has redrawn by now: it decides.
+    $('rates-grid').hidden = block.hidden;
+    const code = pick.value;
+    result.hidden = block.hidden || !code || !rates;
+    if (!code || !rates) return;
+    const lines = rateLines(values, rates, code);
+    $('rates-lines').replaceChildren(...lines.map(splitLine));
+    $('rates-from').textContent = lines.length ? RATES_TEXT.from(formatDayTime(rates.at))
+      : !ours ? RATES_TEXT.noCurrency : RATES_TEXT.none(rates.perEuro[ours] ? code : ours);
+  };
+  queueMicrotask(draw);
+  grid.addEventListener('input', draw);
+
+  let fresh = false;
+  let getting = false;
+  const get = async () => {
+    if (fresh || getting) return;
+    getting = true;
+    // Set by hand: `setStatus` takes a plain line away after three seconds, and the
+    // first answer can take longer.
+    status.classList.remove('err');
+    status.textContent = RATES_TEXT.getting;
+    const reply = await sendBg<{ ok: boolean }>(MSG.NEED_RATES, { pressed: true });
+    // An older table is still worth showing: it is what the forms go by, and it says when.
+    rates = await getRates();
+    fresh = !!reply?.ok;
+    getting = false;
+    const failed = !fresh && !!pick.value;
+    setStatus(status, failed ? RATES_TEXT.failed : '', failed ? 'err' : '');
+    draw();
+  };
+  // Only a look: picking one here is no edit of the profile, so the savebar does not hear it.
+  pick.addEventListener('input', (e) => e.stopPropagation());
+  pick.addEventListener('change', (e) => {
+    e.stopPropagation();
+    draw();
+    if (pick.value) void get();
+    else if (!getting) setStatus(status, '');
+  });
+}
+
+const MONTHLY_AMOUNTS: ReadonlyArray<[TextFieldKey, string]> = [
+  ['salaryMonthlyMin', 'Monthly minimum'], ['salaryMonthlyMax', 'Monthly maximum'],
+];
+const YEARLY_AMOUNTS: ReadonlyArray<[TextFieldKey, string]> = [
+  ['salaryYearlyMin', 'Yearly minimum'], ['salaryYearlyMax', 'Yearly maximum'],
+];
+/** Listed first, before every other currency by its code. */
+const COMMON_CURRENCIES = ['USD', 'EUR', 'GBP', 'ILS'];
+const currencyOption = (code: string) => new Option([code, currencyNames(code)[0]].filter(Boolean).join(' · '), code);
+
+/**
+ * The expected salary: four amounts, a currency, and which period a form that does not
+ * say gets — a period to a row on a wide screen, its minimum beside its maximum. The
+ * amounts are text boxes, so "25,000" and "25k" are read as they are typed.
+ */
+function buildSalaryFields(grid: HTMLElement, values: Profile['values']): void {
+  const add = (key: TextFieldKey, name: string, control: HTMLInputElement | HTMLSelectElement) => {
+    const label = document.createElement('label');
+    label.className = 'field';
+    const words = document.createElement('span');
+    words.className = 'field-label';
+    words.textContent = name;
+    control.dataset.field = key;
+    control.value = values[key] ?? '';
+    label.append(words, control);
+    grid.appendChild(label);
+  };
+  const addAmounts = (amounts: typeof MONTHLY_AMOUNTS) => {
+    for (const [key, name] of amounts) {
+      const input = document.createElement('input');
+      input.inputMode = 'decimal';
+      add(key, name, input);
+    }
+  };
+  addAmounts(MONTHLY_AMOUNTS);
+
+  const currency = document.createElement('select');
+  const kept = values.salaryCurrency;
+  const rest = CURRENCY_CODES.filter((c) => !COMMON_CURRENCIES.includes(c));
+  if (kept && !COMMON_CURRENCIES.includes(kept) && !rest.includes(kept)) rest.unshift(kept);
+  currency.append(new Option('Not set', ''), ...COMMON_CURRENCIES.map(currencyOption), document.createElement('hr'), ...rest.map(currencyOption));
+  add('salaryCurrency', 'Currency', currency);
+  addAmounts(YEARLY_AMOUNTS);
+
+  // Monthly is what no choice means, so it is kept as none.
+  const period = document.createElement('select');
+  period.append(new Option('Monthly', ''), new Option('Yearly', 'yearly'));
+  add('salaryDefaultPeriod', 'When a form doesn’t say, use', period);
 }
 
 /* ---------------- Wordings ---------------- */
@@ -898,7 +1045,7 @@ function initAlsoAsked(): Promise<void> {
   const choose = new Option('Which detail?', '');
   choose.disabled = true;
   choose.selected = true;
-  select.replaceChildren(choose, ...FIELD_ORDER.filter((f) => !isDerivedField(f)).map((f) => new Option(FIELD_LABELS[f], f)));
+  select.replaceChildren(choose, ...FIELD_ORDER.filter((f) => !isPhonePart(f)).map((f) => new Option(FIELD_LABELS[f], f)));
   const status = $('wordings-status');
   initListView('also', renderAlsoAsked);
   $('wording-form').addEventListener('submit', async (e) => {

@@ -35,6 +35,7 @@ site's own submit button.
   experience", "Visa sponsorship" — each with the wordings sites use for it, and give
   the built-ins extra wordings too.
 - **Awkward forms.** Phone numbers split into a country code, a prefix and the rest;
+  an expected salary asked for by month or by year, as a range or one number;
   drop-downs the site drew itself; names in two scripts; upload boxes that re-draw
   themselves, which get your CV once and not over and over.
 - **A queue, not sixty tabs.** Paste a messy block of text; every URL is extracted,
@@ -264,6 +265,7 @@ Filling:
   for in parts.
 - **dropdowns.html**, **styled-controls.html** — lists the site drew itself, restyled
   radios and a web component.
+- **salary.html** — the expected salary, one way of asking at a time (`?ask=`).
 - **latin-names.html** — the name in English and in Hebrew.
 - **long-form.html** — a form past the fold: every box is filled and the page stays put.
 - **embedded.html** — a careers page that embeds the ATS form in an iframe from

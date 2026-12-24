@@ -464,9 +464,9 @@ body:not([data-tab-pos='last']) [role='tabpanel'] > section {
   border-top-right-radius: var(--radius-xl);
 }
 
-/* How the two phone numbers split (`phoneSplitBlock`): a caption and a line per
-   number, read-only — the parts are never typed in, only read off the numbers. */
-.phone-split-lines {
+/* What forms get from the values above (`splitBlock`): the parts of a phone number, the
+   shapes of a salary. A caption and lines, read-only — never typed in, only read off. */
+.split-lines {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -476,16 +476,16 @@ body:not([data-tab-pos='last']) [role='tabpanel'] > section {
   font-size: var(--text-md);
   color: var(--muted);
 }
-.phone-split-lines li {
+.split-lines li {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.phone-split-parts {
+.split-parts {
   color: var(--fg);
   font-variant-numeric: tabular-nums;
 }
-.phone-split-none {
+.split-none {
   color: var(--muted);
   font-style: italic;
 }

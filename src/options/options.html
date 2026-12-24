@@ -230,6 +230,20 @@
             <div id="profile-fields" class="field-grid"></div>
             <h3 id="phone-heading">Phone number</h3>
             <div id="phone-fields" class="field-grid"></div>
+            <h3 id="salary-heading">Expected salary</h3>
+            <p id="salary-hint" class="hint"></p>
+            <div id="salary-fields" class="field-grid"></div>
+            <div id="rates-grid" class="field-grid">
+              <label class="field">
+                <span id="rates-pick-label" class="field-label">Convert to</span>
+                <select id="rates-pick"></select>
+              </label>
+            </div>
+            <div id="rates-result" class="field" hidden>
+              <ul id="rates-lines" class="split-lines"></ul>
+              <p id="rates-from" class="hint"></p>
+            </div>
+            <p id="rates-status" class="status" role="status" aria-live="polite"></p>
             <div id="profile-savebar" class="savebar" hidden>
               <button id="save-profile" class="btn-primary">Save profile</button>
               <span class="label">Unsaved changes</span>

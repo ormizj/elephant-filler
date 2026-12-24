@@ -129,3 +129,19 @@ describe('previewOf', () => {
     expect(previewOf('x'.repeat(50), 10)).toBe(`${'x'.repeat(9)}…`);
   });
 });
+
+describe('bindChoices — a salary', () => {
+  const profile: Profile = { values: { salaryMonthlyMin: '25,000', salaryMonthlyMax: '30,000', salaryCurrency: 'ILS' }, customFields: [] };
+  const ids = (ctx = {}) => bindChoices(profile, 'text', {}, () => true, ctx).map((c) => c.id);
+
+  it('is offered on any text box; its ends only on a salary box', () => {
+    expect(ids()).toEqual(['salary']);
+    expect(ids({ salaryBox: true })).toEqual(['salary', 'salaryMin', 'salaryMax']);
+    expect(bindChoices(profile, 'listbox', {}, () => true, { salaryBox: true }).map((c) => c.id)).toContain('salaryCurrency');
+  });
+  it('shows what this box would get, and leaves out what it cannot take', () => {
+    const valueFor = (id: string) => (id === 'salaryMin' ? '25000' : undefined);
+    expect(bindChoices(profile, 'number', {}, () => true, { salaryBox: true, valueFor }))
+      .toMatchObject([{ id: 'salaryMin', preview: '25000' }]);
+  });
+});

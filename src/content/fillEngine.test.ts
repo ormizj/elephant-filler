@@ -975,3 +975,79 @@ describe('FillEngine — an upload that does not take the document', () => {
     expect(e.rows[0].refused).toBeUndefined();
   });
 });
+
+describe('FillEngine — the expected salary', () => {
+  const values = { salaryMonthlyMin: '25,000', salaryMonthlyMax: '30,000', salaryYearlyMin: '300000', salaryYearlyMax: '360000', salaryCurrency: 'ILS' };
+
+  it('words it for each box', () => {
+    profile = { values };
+    document.body.innerHTML = '<label for="a">Expected annual salary</label><input id="a">';
+    engine().sweep();
+    expect($('a').value).toBe('300,000–360,000 ILS per year');
+  });
+
+  it('fills a figure with its lists, all in one period', () => {
+    profile = { values };
+    document.body.innerHTML = `
+      <label for="a">Minimum salary</label><input id="a" type="number">
+      <select id="c"><option value="">Currency</option><option>USD</option><option>ILS</option></select>
+      <select id="p"><option value="">Per</option><option>Hourly</option><option>Yearly</option></select>`;
+    engine().sweep();
+    expect([$('a').value, $('c').value, $('p').value]).toEqual(['300000', 'ILS', 'Yearly']);
+  });
+
+  it('one number for a range is left empty, and the row says what is kept', () => {
+    profile = { values };
+    document.body.innerHTML = '<label for="a">Expected salary</label><input id="a" type="number">';
+    const e = engine();
+    e.sweep();
+    expect($('a').value).toBe('');
+    expect(e.rows[0]).toMatchObject({ field: 'salary', confidence: 'low', filled: false, valueToFill: '25,000–30,000 ILS per month' });
+  });
+
+  it('a choice of the minimum fills it', () => {
+    profile = { values };
+    document.body.innerHTML = '<label for="a">Expected salary</label><input id="a" type="number">';
+    const e = engine();
+    e.sweep();
+    e.bind($('a'), { field: 'salaryMin' });
+    expect($('a').value).toBe('25000');
+  });
+});
+
+describe('FillEngine — a salary in another currency', () => {
+  it('asks for the rates, and fills once they are in', () => {
+    profile = { values: { salaryMonthlyMin: '25,000', salaryMonthlyMax: '30,000', salaryCurrency: 'ILS' } };
+    document.body.innerHTML = '<label for="a">Expected salary (USD)</label><input id="a">';
+    let rates: ReturnType<NonNullable<EngineDeps['rates']>>;
+    const onForeignCurrency = vi.fn();
+    const e = engine({ rates: () => rates, onForeignCurrency });
+    e.sweep();
+    expect(onForeignCurrency).toHaveBeenCalled();
+    expect($('a').value).toBe('');
+    rates = { at: 0, perEuro: { EUR: 1, USD: 1, ILS: 3.6 } };
+    e.reconsider();
+    expect($('a').value).toBe('6,900–8,400 USD per month');
+  });
+
+  it('beside a list already on it, too', () => {
+    profile = { values: { salaryMonthlyMin: '25,000', salaryMonthlyMax: '30,000', salaryCurrency: 'ILS' } };
+    document.body.innerHTML = `<label for="a">Minimum salary</label><input id="a">
+      <select id="c" aria-label="Currency"><option selected>USD</option><option>ILS</option></select>`;
+    let rates: ReturnType<NonNullable<EngineDeps['rates']>>;
+    const e = engine({ rates: () => rates });
+    e.sweep();
+    rates = { at: 0, perEuro: { EUR: 1, USD: 1, ILS: 3.6 } };
+    e.reconsider();
+    expect($('a').value).toBe('6900');
+    expect($('c').value).toBe('USD');
+  });
+
+  it('asks for none when the form asks in ours, or in none', () => {
+    profile = { values: { salaryMonthlyMin: '25,000', salaryCurrency: 'ILS' } };
+    document.body.innerHTML = '<label for="a">Expected salary (ILS)</label><input id="a">';
+    const onForeignCurrency = vi.fn();
+    engine({ onForeignCurrency }).sweep();
+    expect(onForeignCurrency).not.toHaveBeenCalled();
+  });
+});

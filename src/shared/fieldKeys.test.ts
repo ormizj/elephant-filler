@@ -137,6 +137,14 @@ describe('FIELD_KEYWORDS — no cross-talk between first and last name', () => {
 
   it('does not claim an unrelated attribute', () => {
     expect(fieldsFor('company')).toEqual([]);
-    expect(fieldsFor('salary_expectation')).toEqual([]);
+  });
+
+  it('knows an expected salary, and not any sentence about one', () => {
+    for (const t of ['salary_expectation', 'expectedSalary', 'Desired salary', 'What are your salary expectations?', 'Salary *', 'Salary (ILS)', 'Annual salary']) {
+      expect(fieldsFor(t), t).toContain('salary');
+    }
+    for (const t of ['Is the salary range of 20-30k acceptable?', 'Do we discuss salary with you?', 'Payment method', 'Pay date']) {
+      expect(fieldsFor(t), t).not.toContain('salary');
+    }
   });
 });

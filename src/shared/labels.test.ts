@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   ACTION_LABELS, FLOW_TEXT, JOB_STATUS_LABELS, STATUS_TEXT,
-  addedText, phoneSplitLines, pillText, pillAria, pillQueueText, queueStateText, queueCountText, queueLeftText,
+  addedText, phoneSplitLines, rateLines, salaryLines, pillText, pillAria, pillQueueText, queueStateText, queueCountText, queueLeftText,
   PILL_ARIA, QUEUE_CONTROL_ARIA, type ActionKey,
   postingsActionText, postingsGoText, postingsConfirmText, postingsConfirmButton, postingsResultText,
   postingsUndoneText, postingsSummary, batchName, batchPickText, batchAddText, NEW_BATCH_TEXT, BATCH_STATE_TEXT, batchOptionText, postingLine, addedRangeText, ADDED_PRESET_LABELS,
@@ -289,5 +289,44 @@ describe('labels — the bar on top of the answer lists', () => {
     expect(listConfirmText('also', 2, { linked: 2, syncOn: false })).toContain('keep their values');
     expect(listResultText('also', 2)).toBe('Removed 2 questions');
     expect(listUndoneText('custom', 1)).toBe('Put 1 answer back');
+  });
+});
+
+describe('salaryLines — what forms get from the salary in the profile', () => {
+  const values = { salaryMonthlyMin: '25,000', salaryMonthlyMax: '30,000', salaryCurrency: 'ILS' };
+
+  it('says each kind of box, and what is left to the user', () => {
+    expect(salaryLines(values)).toEqual([
+      { label: 'A text box', text: '25,000–30,000 ILS per month', ok: true },
+      { label: 'A box for numbers', text: 'Left for you — it takes one number, not a range', ok: false },
+      { label: 'Asked monthly', text: '25,000–30,000 ILS per month', ok: true },
+      { label: 'Asked yearly', text: 'Left for you — no amount here', ok: false },
+    ]);
+    expect(salaryLines({})).toEqual([]);
+  });
+
+  it('says what is wrong with an amount', () => {
+    expect(salaryLines({ salaryMonthlyMin: '30,000', salaryMonthlyMax: '25,000' }).at(-1)!.text).toMatch(/above the maximum/);
+    expect(salaryLines({ salaryYearlyMin: 'lots' }).at(-1)!.text).toMatch(/Can’t read/);
+  });
+});
+
+describe('rateLines — one currency’s rate in Options', () => {
+  const rates = { at: 0, perEuro: { EUR: 1, USD: 1.2, ILS: 3.6, INR: 90 } };
+  it('the rate against ours, and what the salary becomes, by each period kept', () => {
+    const values = { salaryMonthlyMin: '25,000', salaryMonthlyMax: '30,000', salaryCurrency: 'ILS' };
+    const month = [
+      { label: 'Rate', text: '1 USD = 3.00 ILS', ok: true },
+      { label: 'Per month', text: '8,300–10,000 USD', ok: true },
+    ];
+    expect(rateLines(values, rates, 'USD')).toEqual(month);
+    expect(rateLines({ ...values, salaryYearlyMin: '360,000' }, rates, 'USD')).toEqual([
+      ...month, { label: 'Per year', text: '120,000 USD', ok: true },
+    ]);
+  });
+  it('the rate alone while there is no salary; nothing with no currency or no rate', () => {
+    expect(rateLines({ salaryCurrency: 'ILS' }, rates, 'INR')).toEqual([{ label: 'Rate', text: '1 INR = 0.04 ILS', ok: true }]);
+    expect(rateLines({}, rates, 'USD')).toEqual([]);
+    expect(rateLines({ salaryCurrency: 'ILS' }, rates, 'GBP')).toEqual([]);
   });
 });

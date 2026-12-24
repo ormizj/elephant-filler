@@ -103,6 +103,12 @@ describe('profile', () => {
     expect(normalizeProfile(undefined)).toEqual({ values: {}, keywords: {}, customFields: [] });
   });
 
+  it('normalizeProfile drops a stored shape of the salary, and keeps the amounts', () => {
+    const values = { salaryMonthlyMin: '25,000', salaryCurrency: 'ILS', salaryDefaultPeriod: 'yearly' };
+    const old = { values: { ...values, salary: '1', salaryPeriod: 'Monthly' } };
+    expect(normalizeProfile(old).values).toEqual(values);
+  });
+
   it('normalizeProfile drops a stored part of a phone number: the parts are derived', () => {
     const p = normalizeProfile({ values: { phone: '+1 555 123 4567', phonePrefix: '555' } });
     expect(p.values).toEqual({ phone: '+1 555 123 4567' });

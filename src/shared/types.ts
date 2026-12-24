@@ -30,6 +30,7 @@ export type FieldKey =
   | 'country'
   | 'coverLetter'
   | 'additionalInfo'
+  | SalaryFieldKey
   | 'resume';
 
 /**
@@ -45,8 +46,26 @@ export type PhonePartKey =
   | 'phoneLocalPrefix'
   | 'phoneLocalSuffix';
 
-/** Text-valued field keys the user keeps (everything except the CV file and the derived parts). */
-export type TextFieldKey = Exclude<FieldKey, 'resume' | PhonePartKey>;
+/**
+ * The salary fields a box may be (`shared/salary.ts`). Only the currency is kept under
+ * its own key; the rest are **derived** from the amounts below, in the shape and the
+ * period the box asks for.
+ */
+export type SalaryFieldKey = 'salary' | 'salaryMin' | 'salaryMax' | 'salaryCurrency' | 'salaryPeriod';
+
+/** What the user keeps about their salary that no box is ever matched to by itself. */
+export type SalaryStoredKey =
+  | 'salaryMonthlyMin'
+  | 'salaryMonthlyMax'
+  | 'salaryYearlyMin'
+  | 'salaryYearlyMax'
+  /** `monthly` or `yearly`: which to use when a form does not say. Absent: monthly. */
+  | 'salaryDefaultPeriod';
+
+/** Text-valued keys the user keeps (everything except the CV file and what is derived). */
+export type TextFieldKey =
+  | Exclude<FieldKey, 'resume' | PhonePartKey | Exclude<SalaryFieldKey, 'salaryCurrency'>>
+  | SalaryStoredKey;
 
 export interface Profile {
   /** Value for each built-in text field the user has provided. */
@@ -90,8 +109,8 @@ export interface CvFile {
 }
 
 /**
- * A field the user defined themselves, for the questions the built-in twenty-one do
- * not cover — "Years of experience", "Do you need sponsorship?", a salary figure.
+ * A field the user defined themselves, for the questions the built-in ones do
+ * not cover — "Years of experience", "Do you need sponsorship?".
  *
  * It is matched by its `keywords`: whole phrases compared against what an input
  * asks (`shared/questionText.ts`), the user's own wording rather than a regex. The

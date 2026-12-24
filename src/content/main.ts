@@ -31,6 +31,8 @@ import {
   fieldLabel, fieldValue, isDerivedField, isLearnedField, newCustomField, setFieldValue,
 } from '../shared/profileFields';
 import { isPhoneField } from '../shared/phoneParts';
+import { hasSalary, isSalaryField } from '../shared/salary';
+import { RATES_KEY, getRates, type ExchangeRates } from '../shared/exchange';
 import { chosenRecency, newLessonId, recordHits, sameSignature, teach } from '../shared/lessons';
 import { narrowSignature, uniqueSignature } from '../shared/inputSignature';
 import { answerName, decideLearning, learningPolicy, normalizeAnswer, type Decision } from '../shared/learning';
@@ -119,6 +121,9 @@ class Controller {
   private settings: Settings = DEFAULT_SETTINGS;
   private cvFile: File | null = null;
   private coverFile: File | null = null;
+  private rates?: ExchangeRates;
+  /** This page asked for the exchange rates — once is enough: the worker decides if they are due. */
+  private askedForRates = false;
   private engine: FillEngine;
   private modal?: FillerModal;
   /** The field chip beside the box the user is in — drawn by the frame that holds it. */
@@ -163,6 +168,8 @@ class Controller {
       profile: () => this.profile,
       lessons: () => this.lessons,
       docs: () => ({ cv: this.cvFile, cover: this.coverFile }),
+      rates: () => this.rates,
+      onForeignCurrency: () => this.needRates(),
       onReport: () => this.onReport(),
       onLessonHits: (ids) => this.countHits(ids),
       onAnswer: (a) => this.onAnswer(a),
@@ -176,6 +183,7 @@ class Controller {
     if (IS_TOP) console.info(`${LOG} content script ready — v${chrome.runtime.getManifest().version} · build ${BUILD_ID}`);
     await this.loadState();
     await this.loadDocs();
+    this.rates = await getRates();
 
     chrome.runtime.onMessage.addListener((msg: Message, _sender, sendResponse) => this.handleMessage(msg, sendResponse));
     chrome.storage.onChanged.addListener((changes, area) => {
@@ -211,6 +219,16 @@ class Controller {
       : undefined;
   }
 
+  /**
+   * A form asks for the salary in another currency. The boxes waiting for the rate are
+   * looked at again when it is stored (`onStorageChanged`).
+   */
+  private needRates(): void {
+    if (this.askedForRates || !hasSalary(this.profile)) return;
+    this.askedForRates = true;
+    void chrome.runtime.sendMessage({ type: MSG.NEED_RATES }).catch(() => undefined);
+  }
+
   /** The CV and the cover letter as real `File`s. */
   private async loadDocs(): Promise<void> {
     const [cv, cover] = await Promise.all([getDoc('resume'), getDoc('coverLetter')]);
@@ -231,13 +249,14 @@ class Controller {
       await this.refreshQueue();
       if (keys.length === 1) return;
     }
-    const relevant = keys.some((k) => ['profile', 'lessons', 'settings', 'jobUrls', ...DOC_KEYS].includes(k));
+    const relevant = keys.some((k) => ['profile', 'lessons', 'settings', 'jobUrls', RATES_KEY, ...DOC_KEYS].includes(k));
     if (!relevant) return;
     // A lesson hit is a write this page made; reading it back is not news.
     if (keys.length === 1 && keys[0] === 'lessons' && this.hitsInFlight) return;
     const wasOn = this.settings.fillAutomatically;
     await this.loadState();
     if (keys.some((k) => DOC_KEYS.includes(k))) await this.loadDocs();
+    if (keys.includes(RATES_KEY)) this.rates = await getRates();
     // A posting finished in another tab moves this queue's count: ask again, or
     // the pill and the card's queue block keep the numbers this page loaded with.
     if (keys.includes('jobUrls') && this.queue.inQueue && IS_TOP) await this.refreshQueue();
@@ -312,9 +331,11 @@ class Controller {
    */
   private async learn(a: UserAnswer): Promise<void> {
     if (this.undone.has(a.cand.el)) return;
-    const matches = fieldsAnswering(this.profile, a.cand, { cv: this.cvFile, cover: this.coverFile });
+    const salaryBox = isSalaryField(a.before.field) ? this.engine.salaryBox(a.cand) : undefined;
+    const matches = fieldsAnswering(this.profile, a.cand, { cv: this.cvFile, cover: this.coverFile }, salaryBox);
     // A part of a phone number is never "empty" for a first answer to fill: it is read
-    // off the numbers the user keeps, and is never written.
+    // off the numbers the user keeps, and is never written. Nor is a salary: with none
+    // kept, the answer is remembered for its own question.
     const fieldEmpty = !!a.before.field && !isDerivedField(a.before.field)
       && fieldValue(this.profile, a.before.field) === undefined;
     const before = { ...a.before, longDetail: !!a.before.field && isLongDetail(this.profile, a.before.field) };
@@ -480,7 +501,11 @@ class Controller {
     };
     const docs = { cv: this.cvFile?.name, cover: this.coverFile?.name };
     return {
-      choices: bindChoices(this.profile, cand.kind, docs, fits, { phoneBox: isPhoneField(now.row?.field) }),
+      choices: bindChoices(this.profile, cand.kind, docs, fits, {
+        phoneBox: isPhoneField(now.row?.field),
+        salaryBox: isSalaryField(now.row?.field),
+        valueFor: (id) => this.engine.valueFor(id, cand),
+      }),
       current: now.ignored ? undefined : now.row?.field,
       recent: chosenRecency(this.lessons),
     };

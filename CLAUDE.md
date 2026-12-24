@@ -35,12 +35,13 @@ assertion. New MCP servers load on Claude Code restart.
 For UI work also start `npm run dev` and open `http://localhost:5173/dev/`, which
 renders every surface against a mocked `chrome.*`, including a **390px phone
 frame**. `dev/frame.html?page=…` takes `popup`, `options`, `modal` and `bind`.
-The mock's seed is versioned (`full-v14` in `dev/mock-chrome.ts`): bump it
+The mock's seed is versioned (`full-v15` in `dev/mock-chrome.ts`): bump it
 whenever its shape changes, or a browser that ran the harness before keeps the old
 store.
 
 - **`page=modal`** renders the real review card over a fake posting.
-  `&state=` picks the rendering: `long`, `flush`, `failed-fill`, `learned`
+  `&state=` picks the rendering: `long`, `flush`, `failed-fill`, `salary` (one number
+  asked for a range: to check), `learned`
   (remembered, saved, answered and set-aside rows), `appeared-later`, `already-done`,
   `nothing`, `empty`, `bare`, `pill-only`, and the pill's own states `watching`
   ("On · learning"), the learning notes with Undo — `remembered`, `updated`,
@@ -64,9 +65,10 @@ store.
 - **`page=bind`** is the field chip beside a box on a fake posting, and its menu:
   `&state=closed` (a recognised box), `open` (its menu: the search, what fills the
   box, the recent picks and "n more details"), `new` ("Set field", dashed), `ignored`
-  ("Not filled here"), `empty` (nothing in the profile fits), `search` ("lon" typed)
+  ("Not filled here"), `empty` (nothing in the profile fits), `search` ("lon" typed),
+  `salary` (a box for one number: the range's two ends)
   and `long` (no picks yet: the search and its hint alone). Reachable on a real page only by clicking into a box.
-- **`page=options`** takes `&state=profile|answers|questions|also-asked|wont-fill`
+- **`page=options`** takes `&state=rates` (the salary's exchange rates, a currency picked), `profile|answers|questions|also-asked|wont-fill`
   (the Profile and Questions tabs' sections, via the same `#tab&at=` deep links the
   extension uses), `answers-open` (one card open), `answers-add` (the add form filled in,
   a long answer), `answers-add-missing` and `answers-add-twice` (pressed with no answer;
@@ -541,6 +543,47 @@ parts only on a phone box or a list that shows one. Options → Profile gives th
 their own "Phone number" heading inside Your details (`#phone-fields`, in the same
 `#profile-form` and under the same Save as the grid above it), with the live "Your
 number in parts" line under them (`phoneSplitLines` in `labels.ts`).
+
+### The expected salary
+Forms ask for one salary in many shapes. `shared/salary.ts` (pure) keeps what the user
+typed — `salaryMonthlyMin/Max`, `salaryYearlyMin/Max`, `salaryCurrency` (ISO),
+`salaryDefaultPeriod` (absent = monthly), all before tax, `SalaryStoredKey` in
+`profile.values` — and **derives** the fields that fill: `salary`, `salaryMin`,
+`salaryMax`, `salaryPeriod` (never stored; `normalizeProfile` drops them). **The period is
+never converted**: a yearly figure is not always twelve monthly ones. No page ever writes any
+of it (`isDerivedField`); with no salary kept, an answer is remembered for its question.
+
+**The value depends on the box**, so nothing but a preview may use `fieldValue` for a
+salary: the engine's `valueFor(field, cand)` asks `salaryValue(profile, field, box)`, and
+`content/salaryBox.ts` reads the `SalaryBox` off the page — its words, `type=number`,
+`maxlength`, and the currency and period lists touching it. The period is the box's (or
+the list's beside it), never the field's, so one lesson serves monthly and yearly forms.
+A text box gets "25,000–30,000 ILS per month"; a numbers-only one, or one with a list
+beside it, the bare figure.
+
+**The currency is converted** (`shared/exchange.ts`) for a box naming one other currency,
+or beside a list already on it: at the day's rate, `roundAmount` taking the minimum
+**down** and the maximum **up**; a single figure stays one, rounded down. The rates are
+fetched by the worker alone (`background/rates.ts`, frankfurter.dev), at most once a day
+(an hour after a failure), **only when a form asks** (`onForeignCurrency` →
+`MSG.NEED_RATES`) or the user picks a currency in the **Convert from … to** list
+under the salary in Options (`initRates`, `rateLines`: the rate and what the salary becomes;
+its first entry, "Choose a currency", is none picked; picking there is a look, never an edit), always the whole table against the euro — the request must never carry
+a currency, an amount or anything of the user's (PRIVACY.md promises it). They are stored
+under `exchangeRates`, this browser only, unused past 14 days; the page fills when they
+arrive (`reconsider`). An E2E on this seeds `exchangeRates`, or it goes to the network.
+
+**It fails closed**: one number for a range, a bare "$" (whose dollar?), two currencies,
+no rate, net pay, hourly, thousands, a period with no amount, two lists equally near
+— `classify` 2c makes the row `low`, and it says what the profile holds. Typing an end
+of the range there links the question to `salaryMin`/`salaryMax`. `fieldsAnswering`
+considers a salary **only in a box already taken for one**: a "30000" elsewhere is not it.
+
+Recognition is strict (`SALARY_ASKED`: "expected salary", "salary expectations", or
+nothing but "Salary"); `SALARY_EXCLUDES` keeps out the *current* salary and questions
+about one. A bare "Currency", "Per" or From/To is claimed only beside a figure or under a
+pay legend (`classify` 1c); a period list's entries must be a period and nothing else
+(`periodEntry`), or "Notice period: 1 month" would be one. `salary.html?ask=` holds it.
 
 ### Countries and dropdowns
 `shared/countries.ts` (pure) is the one table of countries: ISO2 · ISO3 · dial code,
@@ -1116,7 +1159,8 @@ of the *row* (so the control sits on the title line).
   settings (`exportOptions`, `openCardOnQueueTabs`, `modalFullscreen`,
   `addLinksInOnePress`, `fillEmptyDetails`, `rememberTypedAnswers`, …).
 
-`FieldKey` is the built-in twenty-one plus the six derived phone parts (above) (`resume` = the CV file; `additionalInfo` is
+`FieldKey` is the built-in twenty-one plus the six derived phone parts and the five
+salary fields (above) (`resume` = the CV file; `additionalInfo` is
 the box most forms end on — Lever's `name="comments"`, "Additional information" —
 a `LONG_TEXT_FIELDS` member, a text area in Options, matched in a text area or a
 one-line box alike, but never on the singular "comment" (a blog's box); `phone` is

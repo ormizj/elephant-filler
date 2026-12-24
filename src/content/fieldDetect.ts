@@ -32,6 +32,9 @@ import { deepQueryAll } from './deepDom';
 import { LIST_BUTTON_SELECTOR, isCombobox } from '../shared/widgets';
 import { countryOf } from '../shared/countries';
 import { fits } from './fill';
+import { salaryBoxFor, salaryEnds, salaryLists } from './salaryBox';
+import type { ExchangeRates } from '../shared/exchange';
+import { hasSalary, isSalaryField, salaryValue, type SalaryBox } from '../shared/salary';
 import { takesDocuments } from '../shared/docType';
 
 /** One input the engine may fill. A radio group is one candidate, keyed on its first radio. */
@@ -520,6 +523,25 @@ function unknownPartRuns(all: Candidate[], grouped: ReadonlySet<Candidate>): Set
   return out;
 }
 
+/* ---------------- A salary ---------------- */
+
+const SALARY_AMOUNTS: readonly FieldKey[] = ['salary', 'salaryMin', 'salaryMax'];
+
+/** Every box on the page that asks for the expected figure, by its words or its place. */
+function salaryAmounts(all: readonly Candidate[], ends: ReadonlyMap<Candidate, unknown>): Set<Candidate> {
+  return new Set(all.filter((c) => ends.has(c) || (HEURISTIC_KINDS.has(c.kind)
+    && SALARY_AMOUNTS.some((f) => scoreField(contextFor(c), f) > 0))));
+}
+
+/** What one box asks for, on this page — for the engine, at the moment it writes. */
+export function salaryBoxOn(cand: Candidate, page: readonly Candidate[]): SalaryBox {
+  // A page collected again has new objects for the same inputs.
+  const all = page.map((c) => (c.el === cand.el ? cand : c));
+  const amounts = salaryAmounts(all, salaryEnds(all));
+  amounts.add(cand);
+  return salaryBoxFor(cand, all, amounts);
+}
+
 /* ---------------- Classifying ---------------- */
 
 export interface Classified {
@@ -547,6 +569,8 @@ export interface ClassifyContext {
   host: string;
   /** Fields already holding a live input from an earlier sweep of this page. */
   claimed?: ReadonlySet<FieldId>;
+  /** For a salary asked for in another currency. */
+  rates?: ExchangeRates;
 }
 
 /**
@@ -639,6 +663,24 @@ export function classify(all: Candidate[], fresh: Candidate[], ctx: ClassifyCont
     if (undecided.has(cand) && !result.has(cand)) result.set(cand, { cand, source: 'none', confidence: 'none' });
   }
 
+  // 1c. What stands beside a salary: a From and a To under its heading, and the
+  //     currency and period lists touching a figure — none of which say pay themselves.
+  const ends = salaryEnds(all);
+  const amounts = salaryAmounts(all, ends);
+  // A box the user said is their salary — by a lesson or a wording — is one as well.
+  for (const cand of open) {
+    const kw = keywordMatch(ctx.profile, fingerprint(cand.question));
+    if (kw && SALARY_AMOUNTS.includes(kw as FieldKey)) amounts.add(cand);
+  }
+  for (const [cand, row] of result) if (row.field && SALARY_AMOUNTS.includes(row.field as FieldKey)) amounts.add(cand);
+  for (const [cand, field] of [...ends, ...salaryLists(all, amounts)]) {
+    if (!undecided.has(cand) || result.has(cand) || claimed.has(field)) continue;
+    // A wording the user gave the box is their word on it.
+    if (keywordMatch(ctx.profile, fingerprint(cand.question))) continue;
+    result.set(cand, { cand, field, source: 'heuristic', confidence: 'high' });
+    claimed.add(field);
+  }
+
   // 2. Heuristics and keywords, scored together.
   interface Pair { field: FieldId; cand: Candidate; weight: number; source: MatchSource }
   const pairs: Pair[] = [];
@@ -675,6 +717,17 @@ export function classify(all: Candidate[], fresh: Candidate[], ctx: ClassifyCont
     claimed.delete(row.field);
     claimed.add(latin);
     result.set(cand, { ...row, field: latin });
+  }
+
+  // 2c. A salary box the kept amounts do not answer for certain — one number for a
+  //     range, another currency, net pay — is the user's to check, not to be filled.
+  if (hasSalary(ctx.profile)) {
+    for (const [cand, row] of result) {
+      if (!isSalaryField(row.field) || row.confidence !== 'high') continue;
+      const box = { ...salaryBoxFor(cand, all, new Set([...amounts, cand])), rates: ctx.rates };
+      const value = salaryValue(ctx.profile, row.field, box);
+      if (value === undefined || !fits(cand.el, value, { field: row.field })) result.set(cand, { ...row, confidence: 'low' });
+    }
   }
 
   // 3. Uploads — every *named* input is claimed before the CV's fallback runs, or a

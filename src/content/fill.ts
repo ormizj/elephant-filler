@@ -7,6 +7,7 @@ import { deepActiveElement } from './deepDom';
 import type { FieldId, MatchConfidence } from '../shared/types';
 import { dialCodeOf, isPhoneField, isPhonePart, samePhonePart } from '../shared/phoneParts';
 import { countryOf, isosForDial, pageLocales } from '../shared/countries';
+import { currencyChoice, periodChoice, periodFrom } from '../shared/salary';
 import { isCombobox, isListButton, isPromptText, widgetValue } from '../shared/widgets';
 import { currentPalette } from '../ui/palette';
 import { tagElement, retintTag, clearTags, untagElement } from './fieldTags';
@@ -161,6 +162,12 @@ export function optionFor(el: HTMLSelectElement, value: string, hint: FillHint =
 export function choiceFor<T extends Choice>(options: T[], value: string, hint: FillHint = {}): T | undefined {
   if (hint.field === 'phoneCountryCode') {
     return dialCodeOption(options, value, hint) ?? dialCountryOption(options, value, hint);
+  }
+  // Never by a fragment: "USD" inside "USDT", "Monthly" inside "Bi-monthly".
+  if (hint.field === 'salaryCurrency') return currencyChoice(options, value, hint.langs ?? pageLocales());
+  if (hint.field === 'salaryPeriod') {
+    const period = periodFrom(value);
+    return period && periodChoice(options, period);
   }
   const plain = findOption(options, lower(value));
   if (plain) return plain;

@@ -86,6 +86,12 @@ export const MSG = {
    * come in. Goes through the same guard as every automatic sync (`syncIfReady`).
    */
   SYNC_AUTO: 'CF_SYNC_AUTO',
+  /**
+   * content -> background: a form asks for the salary in another currency — bring the
+   * exchange rates up to date (`background/rates.ts`, at most once a day). The page hears
+   * storage change. Options sends it with `pressed` (a currency picked to convert to) and reads `{ok}`.
+   */
+  NEED_RATES: 'CF_NEED_RATES',
 } as const;
 
 /** Session snapshot shown by the popup, the options queue, and the modal strip. */
@@ -208,4 +214,5 @@ export type Message =
   | { type: typeof MSG.SYNC_NOW; combineAnyway?: boolean }
   | { type: typeof MSG.SYNC_STATE }
   | { type: typeof MSG.SYNC_AUTO }
+  | { type: typeof MSG.NEED_RATES; pressed?: boolean }
   | { type: typeof MSG.SYNC_SET_CLIENT; clientId: string; clientSecret: string };

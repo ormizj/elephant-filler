@@ -18,6 +18,7 @@ import {
 import { handleStorageChange } from './autoSync';
 import { openOptions } from './openOptions';
 import { groupToOpenIn } from './tabGroup';
+import { refreshRates } from './rates';
 
 const LOG = '[chromium-filler:bg]';
 
@@ -138,6 +139,13 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
     void syncIfReady('open').catch((e) => console.warn(LOG, 'sync on open failed', e));
     sendResponse({ ok: true });
     return false;
+  }
+  if (msg.type === MSG.NEED_RATES) {
+    refreshRates(Date.now(), msg.pressed).then(() => sendResponse({ ok: true })).catch((e) => {
+      console.warn(LOG, 'no exchange rates', e);
+      sendResponse({ ok: false });
+    });
+    return true;
   }
   if (msg.type === MSG.OPEN_OPTIONS) {
     void openOptions(msg, sender.tab).catch((e) => console.warn(LOG, 'could not open Options', e));

@@ -14,7 +14,9 @@
  * the words, not the class names.
  */
 
-import type { JobUrlStatus, LearnNote, LearnVerb, MatchConfidence } from './types';
+import type { JobUrlStatus, LearnNote, LearnVerb, MatchConfidence, Profile } from './types';
+import { convert, type ExchangeRates } from './exchange';
+import { amountsFor, defaultPeriod, salaryValue, type SalaryPeriod } from './salary';
 import { derivePhoneParts } from './phoneParts';
 import type { SyncBadgeState } from './syncBadge';
 import type { AnswerList } from './answerLists';
@@ -541,7 +543,8 @@ export function bindMenuHint(view: { items: readonly unknown[]; hidden: number; 
 
 /* ---------------- A phone number in parts ---------------- */
 
-export interface PhoneSplitLine {
+/** One line under a detail in Options: what a kind of box will get from it. */
+export interface SplitLine {
   label: string;
   /** The parts with a dot between them — or, when it cannot split, how to make it. */
   text: string;
@@ -553,9 +556,9 @@ export interface PhoneSplitLine {
  * asks for a dial code, or a prefix, in a box of its own will get. A line only for a
  * number that is there.
  */
-export function phoneSplitLines(phone: string, local: string): PhoneSplitLine[] {
+export function phoneSplitLines(phone: string, local: string): SplitLine[] {
   const p = derivePhoneParts(phone.trim() || undefined, local.trim() || undefined);
-  const out: PhoneSplitLine[] = [];
+  const out: SplitLine[] = [];
   if (phone.trim()) {
     out.push(p.phoneCountryCode
       ? { label: 'With a dial code', text: `${p.phoneCountryCode} · ${p.phoneAfterCode}`, ok: true }
@@ -569,6 +572,70 @@ export function phoneSplitLines(phone: string, local: string): PhoneSplitLine[] 
   }
   return out;
 }
+
+const PERIOD_TEXT: Record<SalaryPeriod, string> = { monthly: 'monthly', yearly: 'yearly' };
+
+/**
+ * What forms will get from the salary in the profile, for Options → Profile: a box to
+ * write in, a box for numbers, and each period named. Nothing while no amount is there.
+ */
+export function salaryLines(values: Profile['values']): SplitLine[] {
+  const profile: Profile = { values };
+  const usual = defaultPeriod(profile);
+  if (!usual) return [];
+  const problem = (['monthly', 'yearly'] as const).flatMap((period): SplitLine[] => {
+    const a = amountsFor(profile, period);
+    if (a !== 'unreadable' && a !== 'reversed') return [];
+    return [{
+      label: `The ${PERIOD_TEXT[period]} amounts`,
+      text: a === 'reversed' ? 'The minimum is above the maximum' : 'Can’t read these — write a number, like 25,000',
+      ok: false,
+    }];
+  });
+  const line = (label: string, value: string | undefined, none: string): SplitLine =>
+    (value ? { label, text: value, ok: true } : { label, text: none, ok: false });
+  const lines: SplitLine[] = [];
+  if (typeof amountsFor(profile, usual) === 'object') {
+    lines.push(
+      line('A text box', salaryValue(profile, 'salary', { numeric: false }), ''),
+      line('A box for numbers', salaryValue(profile, 'salary', { numeric: true }), 'Left for you — it takes one number, not a range'),
+    );
+  }
+  for (const period of ['monthly', 'yearly'] as const) {
+    if (typeof amountsFor(profile, period) === 'string') continue;
+    lines.push(line(`Asked ${PERIOD_TEXT[period]}`, salaryValue(profile, 'salary', { numeric: false, period }), 'Left for you — no amount here'));
+  }
+  return [...lines, ...problem];
+}
+
+/**
+ * One currency's rate against the user's, and what a form asking in it would get from
+ * the salary: per month and per year, whichever is kept. Nothing without a rate.
+ */
+export function rateLines(values: Profile['values'], rates: ExchangeRates, code: string): SplitLine[] {
+  const ours = values.salaryCurrency;
+  const one = ours ? convert(1, code, ours, rates) : undefined;
+  if (one === undefined) return [];
+  const digits = one < 1 ? { maximumSignificantDigits: 3 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+  const lines: SplitLine[] = [{ label: 'Rate', text: `1 ${code} = ${one.toLocaleString('en-US', digits)} ${ours}`, ok: true }];
+  for (const [period, label] of [['monthly', 'Per month'], ['yearly', 'Per year']] as const) {
+    const pay = salaryValue({ values }, 'salary', { numeric: false, period, currencies: [code], rates });
+    if (pay) lines.push({ label, text: pay.replace(/ per \w+$/, ''), ok: true });
+  }
+  return lines;
+}
+
+export const RATES_TEXT = {
+  /** The list's first entry, as Currency has "Not set": none picked, nothing shown. */
+  choose: 'Choose a currency',
+  getting: 'Getting the rates…',
+  failed: 'Could not get the rates. Check your connection, then pick the currency again.',
+  /** The list of currencies a form may ask in. */
+  pick: (ours: string) => (ours ? `Convert from ${ours} to` : 'Convert to'),
+  noCurrency: 'Choose your currency above to see its rates.',
+  none: (code: string) => `There is no rate for ${code}, so a form asking in it is left for you.`,
+  from: (when: string) => `Rates from frankfurter.dev · ${when}`,
+};
 
 /** The pill's accessible name: what it is, and what pressing it does. */
 export const PILL_ARIA = 'Elephant Filler is on and learning on this page — open the report';

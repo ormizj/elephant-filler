@@ -31,6 +31,8 @@ import {
 import { BindChip } from '../src/content/bindChip';
 import { highlight } from '../src/content/fill';
 import { bindChoices } from '../src/shared/binding';
+import { fieldValue } from '../src/shared/profileFields';
+import { isSalaryField, salaryValue } from '../src/shared/salary';
 import { BIND_TEXT } from '../src/shared/labels';
 
 type Page = 'popup' | 'options' | 'modal' | 'bind';
@@ -74,6 +76,7 @@ async function bootPage(name: 'popup' | 'options'): Promise<void> {
     'answers-add': 'profile&at=custom-section',
     'answers-add-missing': 'profile&at=custom-section',
     'answers-add-twice': 'profile&at=custom-section',
+    rates: 'profile',
     'answers-open': 'profile&at=custom-section',
     // The Questions tab: the other questions the built-in details fill, folded.
     questions: 'questions',
@@ -241,6 +244,20 @@ async function bootPage(name: 'popup' | 'options'): Promise<void> {
     }).observe(document.body, { attributes: true, attributeFilter: ['data-ready'] });
   }
 
+  // The salary's exchange rates, for a currency picked from the list.
+  if (state === 'rates') {
+    const press = () => {
+      const pick = document.getElementById('rates-pick') as HTMLSelectElement;
+      pick.value = 'USD';
+      pick.dispatchEvent(new Event('change', { bubbles: true }));
+      pick.scrollIntoView({ block: 'center' });
+    };
+    if (document.body.dataset.ready) press();
+    else new MutationObserver((_, obs) => {
+      if (document.body.dataset.ready) { obs.disconnect(); press(); }
+    }).observe(document.body, { attributes: true, attributeFilter: ['data-ready'] });
+  }
+
   // Help → Setting up sync, reached the way a user reaches it: the Sync tab's
   // button, pressed once options.ts has finished booting and wired it.
   if (state === 'sync-guide') {
@@ -372,6 +389,13 @@ const MODAL_STATES: Record<string, Partial<ModalData>> = {
   },
   // Confident matches the control would not take — a <select> with no matching
   // option. Reads as "to check", never as filled.
+  // One number asked for where the profile keeps a range: left to the user, and saying what is kept.
+  salary: {
+    matches: [
+      match('Expected salary', 'salary', 'low', false, { kind: 'number', fieldLabel: 'Expected salary', valueToFill: '25,000–30,000 ILS per month' }),
+      ...REPORT,
+    ],
+  },
   'failed-fill': {
     matches: [
       match('Full name', 'fullName', 'high', true, { valueToFill: 'Ada Lovelace' }),
@@ -511,7 +535,8 @@ function harnessQueue(): QueueLine | undefined {
 const BIND_PROFILE: Profile = {
   values: {
     fullName: 'Ada Lovelace', email: 'ada@example.com', phone: '+1 555 123 4567', phoneLocal: '020 7946 0958',
-    city: 'London', additionalInfo: 'Available from March. Happy to relocate within the EU.',
+    city: 'London', salaryMonthlyMin: '25,000', salaryMonthlyMax: '30,000', salaryCurrency: 'ILS',
+    additionalInfo: 'Available from March. Happy to relocate within the EU.',
   },
   customFields: [{ id: 'c_notice', label: 'Notice period', kind: 'text', value: '1 month', keywords: [] }],
 };
@@ -520,7 +545,7 @@ const BIND_PROFILE: Profile = {
 const BIND_RECENT = ['c_notice', 'phone'];
 
 interface BindView {
-  box: 'local_phone' | 'more';
+  box: 'local_phone' | 'more' | 'salary';
   label: string;
   open?: boolean;
   ignored?: boolean;
@@ -539,6 +564,8 @@ const BIND_STATES: Record<string, BindView> = {
   empty: { box: 'more', label: BIND_TEXT.setField, open: true, nothing: true },
   search: { box: 'more', label: BIND_TEXT.setField, open: true, query: 'lon' },
   long: { box: 'more', label: BIND_TEXT.setField, open: true, noPicks: true },
+  // A box for one number: the ends of the range are what fits it.
+  salary: { box: 'salary', label: 'Expected salary', open: true, noPicks: true, query: 'salary' },
 };
 
 function bootBind(): void {
@@ -551,6 +578,8 @@ function bootBind(): void {
   document.getElementById('cover_letter')!.insertAdjacentHTML('afterend', `
     <label for="local_phone" style="${lbl}">Local phone</label>
     <input id="local_phone" name="local_phone" type="tel" style="${field}" value="020 7946 0958" />
+    <label for="salary" style="${lbl}">Expected salary</label>
+    <input id="salary" name="salary" type="number" style="${field}" />
     <label for="more" style="${lbl}">Tell us more about yourself</label>
     <textarea id="more" name="more" rows="3" style="${field}"></textarea>
   `);
@@ -564,7 +593,13 @@ function bootBind(): void {
   const chip = new BindChip();
   chip.show(box, view.label, {
     menu: () => ({
-      choices: view.nothing ? [] : bindChoices(BIND_PROFILE, view.box === 'more' ? 'textarea' : 'tel', {}),
+      choices: view.nothing ? [] : bindChoices(
+        BIND_PROFILE, view.box === 'more' ? 'textarea' : view.box === 'salary' ? 'number' : 'tel', {}, undefined,
+        view.box === 'salary' ? {
+          salaryBox: true,
+          valueFor: (id) => (isSalaryField(id) ? salaryValue(BIND_PROFILE, id, { numeric: true }) : fieldValue(BIND_PROFILE, id)),
+        } : {},
+      ),
       current: view.box === 'local_phone' ? 'phoneLocal' : undefined,
       recent: view.noPicks ? [] : BIND_RECENT,
     }),

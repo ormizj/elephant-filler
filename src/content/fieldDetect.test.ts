@@ -632,3 +632,85 @@ describe('classify — a phone number split across boxes', () => {
     expect(p.question).toBe('Phone');
   });
 });
+
+describe('classify — the expected salary', () => {
+  const profile: Profile = {
+    values: {
+      salaryMonthlyMin: '25,000', salaryMonthlyMax: '30,000', salaryYearlyMin: '300000', salaryYearlyMax: '360000', salaryCurrency: 'ILS',
+    },
+  };
+  const got = (html: string, p = profile) => run(mount(html), { profile: p }).map((r) => [r.cand.el.id, r.field, r.confidence]);
+  const CUR = '<option value="">Currency</option><option>USD</option><option>ILS</option>';
+  const PER = '<option value="">Per</option><option>Hourly</option><option>Monthly</option><option>Yearly</option>';
+
+  it('a text box takes it; one number for a range is to check', () => {
+    expect(got('<label for="a">Salary expectations</label><input id="a">')).toEqual([['a', 'salary', 'high']]);
+    document.body.innerHTML = '';
+    expect(got('<label for="a">Salary expectations</label><input id="a" type="number">')).toEqual([['a', 'salary', 'low']]);
+  });
+
+  it('a minimum and a maximum take an end each', () => {
+    expect(got('<label for="a">Minimum salary</label><input id="a" type="number"><label for="b">Maximum salary</label><input id="b" type="number">'))
+      .toEqual([['a', 'salaryMin', 'high'], ['b', 'salaryMax', 'high']]);
+  });
+
+  it('From and To under a salary heading are its ends — and nothing elsewhere', () => {
+    const ends = '<label for="a">From</label><input id="a"><label for="b">To</label><input id="b">';
+    expect(got(`<fieldset><legend>Expected salary</legend>${ends}</fieldset>`)).toEqual([['a', 'salaryMin', 'high'], ['b', 'salaryMax', 'high']]);
+    document.body.innerHTML = '';
+    expect(got(`<fieldset><legend>Employment dates</legend>${ends}</fieldset>`).map((r) => r[1])).toEqual([undefined, undefined]);
+  });
+
+  it('the lists touching a figure are its currency and period', () => {
+    expect(got(`<label for="a">Minimum salary</label><input id="a"><label for="c">Currency</label><select id="c">${CUR}</select><label for="p">Per</label><select id="p">${PER}</select>`))
+      .toEqual([['a', 'salaryMin', 'high'], ['c', 'salaryCurrency', 'high'], ['p', 'salaryPeriod', 'high']]);
+  });
+
+  it('a currency list on its own is nothing, and a notice period is no pay period', () => {
+    expect(got(`<label for="c">Currency</label><select id="c">${CUR}</select>`)[0][1]).toBeUndefined();
+    document.body.innerHTML = '';
+    expect(got('<label for="a">Expected salary</label><input id="a"><label for="n">Notice period</label><select id="n"><option value="">Select</option><option>1 month</option><option>2 months</option></select>'))
+      .toEqual([['a', 'salary', 'high'], ['n', undefined, 'none']]);
+  });
+
+  it('a list already on another currency, or on hourly, leaves the figure to the user', () => {
+    expect(got('<label for="a">Minimum salary</label><input id="a"><select id="c"><option selected>USD</option><option>ILS</option></select>')[0])
+      .toEqual(['a', 'salaryMin', 'low']);
+    document.body.innerHTML = '';
+    expect(got('<label for="a">Minimum salary</label><input id="a"><select id="p"><option selected>Hourly</option><option>Monthly</option></select>')[0])
+      .toEqual(['a', 'salaryMin', 'low']);
+  });
+
+  it('two currency lists equally near: whose is whose cannot be told', () => {
+    const cur = (id: string) => `<select id="${id}">${CUR}</select>`;
+    const rows = got(`<label for="n">Current salary</label><input id="n">${cur('c1')}<label for="a">Minimum salary</label><input id="a">${cur('c2')}`);
+    expect(rows.find((r) => r[0] === 'a')).toEqual(['a', 'salaryMin', 'low']);
+    expect(rows.find((r) => r[0] === 'n')![1]).toBeUndefined();
+    document.body.innerHTML = '';
+    const wrapped = got(`<div><label for="n">Current salary</label><input id="n">${cur('c1')}</div><div><label for="a">Minimum salary</label><input id="a">${cur('c2')}</div>`);
+    expect(wrapped.find((r) => r[0] === 'a')).toEqual(['a', 'salaryMin', 'high']);
+    expect(wrapped.find((r) => r[0] === 'c2')![1]).toBe('salaryCurrency');
+    expect(wrapped.find((r) => r[0] === 'c1')![1]).toBeUndefined();
+  });
+
+  it('current, net and hourly pay are never the expected figure', () => {
+    for (const q of ['Current salary', 'Previous salary', 'Last drawn salary']) {
+      document.body.innerHTML = '';
+      expect(got(`<label for="a">${q}</label><input id="a">`)[0][1], q).toBeUndefined();
+    }
+    for (const q of ['Expected net salary', 'Expected hourly pay', 'Expected salary (USD)']) {
+      document.body.innerHTML = '';
+      expect(got(`<label for="a">${q}</label><input id="a">`)[0], q).toEqual(['a', 'salary', 'low']);
+    }
+  });
+
+  it("the user's own salary answer still wins", () => {
+    const own: Profile = { ...profile, customFields: [{ id: 'c_s', label: 'Expected salary', kind: 'text', value: '90k', keywords: [] }] };
+    expect(got('<label for="a">Expected salary</label><input id="a">', own)[0][1]).toBe('c_s');
+  });
+
+  it('a wording in another language counts as the figure, its lists too', () => {
+    const de: Profile = { ...profile, keywords: { salary: ['Gehaltsvorstellung'] } };
+    expect(got(`<label for="a">Gehaltsvorstellung</label><input id="a"><select id="c">${CUR}</select>`, de).map((r) => r[1])).toEqual(['salary', 'salaryCurrency']);
+  });
+});

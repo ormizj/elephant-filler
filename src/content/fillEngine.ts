@@ -34,9 +34,11 @@
 
 import type { FieldId, FieldMatch, Lesson, LessonTarget, MatchConfidence, MatchSource, Profile } from '../shared/types';
 import { fieldLabel, fieldValue, isLearnedField } from '../shared/profileFields';
+import type { ExchangeRates } from '../shared/exchange';
+import { foreignCurrency, isSalaryField, salaryValue, type SalaryBox } from '../shared/salary';
 import { matchStatus } from '../shared/fieldStatus';
 import { hostOf } from '../shared/url';
-import { classify, collectCandidates, type Candidate, type Classified } from './fieldDetect';
+import { classify, collectCandidates, salaryBoxOn, type Candidate, type Classified } from './fieldDetect';
 import { readAnswer } from './answer';
 import { isExtensionUi } from './extensionUi';
 import { normalizeAnswer } from '../shared/learning';
@@ -137,6 +139,10 @@ export interface EngineDeps {
   lessons(): readonly Lesson[];
   /** The two documents, as Files, or null when none is stored. */
   docs(): { cv: File | null; cover: File | null };
+  /** The exchange rates, when there are any to go by. */
+  rates?(): ExchangeRates | undefined;
+  /** A box asks for the salary in another currency: the rates are wanted, fresh. */
+  onForeignCurrency?(): void;
   /** The report changed — re-render whatever shows it. */
   onReport(): void;
   /** These lessons filled something — count them (debounced by the caller). */
@@ -577,6 +583,7 @@ export class FillEngine {
       profile: this.deps.profile(),
       lessons: this.deps.lessons(),
       host: this.host,
+      rates: this.deps.rates?.(),
       claimed: this.liveClaims(),
     });
 
@@ -699,14 +706,34 @@ export class FillEngine {
     if (res.field) {
       row.field = res.field;
       row.fieldLabel = fieldLabel(profile, res.field);
-      row.valueToFill = this.displayValue(res.field);
+      row.valueToFill = this.displayValue(res.field, res.cand);
     }
     return { row, cand: res.cand, lessonId: res.lessonId };
   }
 
-  private displayValue(field: FieldId): string | undefined {
+  /**
+   * What a field puts into this box. A salary is worded for the box it goes in — its
+   * period, a bare number — and has no value for a box it cannot answer for certain.
+   */
+  valueFor(field: FieldId, cand: Candidate): string | undefined {
+    const profile = this.deps.profile();
+    if (!isSalaryField(field)) return fieldValue(profile, field);
+    return salaryValue(profile, field, this.salaryBox(cand));
+  }
+
+  /** What a box asks of the salary — read off the page as it stands, on show as a sweep sees it. */
+  salaryBox(cand: Candidate): SalaryBox {
+    const box = salaryBoxOn(cand, collectCandidates(document, {
+      visible: this.deps.visible, known: this.candidates, tickGroups: this.tickGroups,
+    }));
+    if (foreignCurrency(this.deps.profile(), box)) this.deps.onForeignCurrency?.();
+    return { ...box, rates: this.deps.rates?.() };
+  }
+
+  private displayValue(field: FieldId, cand: Candidate): string | undefined {
     if (field === 'resume') return this.deps.docs().cv?.name;
-    const text = fieldValue(this.deps.profile(), field);
+    // A salary left to the user still says what the profile holds.
+    const text = this.valueFor(field, cand) ?? fieldValue(this.deps.profile(), field);
     if (field === 'coverLetter' && !text) return this.deps.docs().cover?.name;
     return text;
   }
@@ -833,7 +860,7 @@ export class FillEngine {
       return false;
     }
     row.filled = this.write(field, cand);
-    entry.wrote = row.filled ? (row.valueToFill ?? fieldValue(this.deps.profile(), field)) : undefined;
+    entry.wrote = row.filled ? (row.valueToFill ?? this.valueFor(field, cand)) : undefined;
     return row.filled;
   }
 
@@ -887,7 +914,7 @@ export class FillEngine {
       return;
     }
     const profile = this.deps.profile();
-    const value = fieldValue(profile, field);
+    const value = this.valueFor(field, cand);
     if (!value) return;
     this.writing = true;
     const release = this.holdScroll();
@@ -933,7 +960,7 @@ export class FillEngine {
       return fillFileInput(el as HTMLInputElement, file, () => this.noteAttached(field));
     }
     const profile = this.deps.profile();
-    const value = fieldValue(profile, field);
+    const value = this.valueFor(field, cand);
     if (value == null) return false;
     if (cand.kind === 'radio') return fillRadioGroup(cand.group ?? [el as HTMLInputElement], value);
     if (cand.kind === 'checkbox') return fillCheckbox(el as HTMLInputElement, value);
@@ -1019,7 +1046,7 @@ export class FillEngine {
         ignored: false,
         field: target.field,
         fieldLabel: fieldLabel(this.deps.profile(), target.field),
-        valueToFill: this.displayValue(target.field),
+        valueToFill: this.displayValue(target.field, entry.cand),
         source: 'lesson',
         confidence: 'high',
       });
@@ -1083,7 +1110,7 @@ export class FillEngine {
       const field = target.field;
       Object.assign(row, {
         ignored: false, field, fieldLabel: fieldLabel(this.deps.profile(), field),
-        valueToFill: this.displayValue(field), source: 'lesson', confidence: 'high',
+        valueToFill: this.displayValue(field, cand), source: 'lesson', confidence: 'high',
       });
       if (cand.kind === 'file' && this.refuses(cand, field)) row.refused = acceptList((cand.el as HTMLInputElement).accept);
       if (empty || ours) {
@@ -1181,6 +1208,7 @@ export class FillEngine {
       profile: this.deps.profile(),
       lessons: this.deps.lessons(),
       host: this.host,
+      rates: this.deps.rates?.(),
       claimed: new Set(this.entries.filter((e) => e.row.filled && e.row.field).map((e) => e.row.field!)),
     });
     for (const res of results) {
@@ -1190,7 +1218,7 @@ export class FillEngine {
       Object.assign(entry.row, {
         field: res.field,
         fieldLabel: fieldLabel(this.deps.profile(), res.field),
-        valueToFill: this.displayValue(res.field),
+        valueToFill: this.displayValue(res.field, res.cand),
         source: res.source,
         confidence: res.confidence,
       });

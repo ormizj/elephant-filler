@@ -248,7 +248,7 @@ export const DEVICE_ONLY_TEXT: ScopeLine[] = [
 export type ConceptKey =
   | 'howItWorks' | 'neverSubmits' | 'learning' | 'fieldMenu' | 'customFields' | 'dots'
   | 'coverLetter' | 'leftAlone' | 'sessions' | 'batches' | 'queuePill' | 'done' | 'postings'
-  | 'alreadyDone' | 'syncClient' | 'phoneParts' | 'latinNames';
+  | 'alreadyDone' | 'syncClient' | 'phoneParts' | 'latinNames' | 'salary' | 'conversion';
 
 /**
  * One numbered step of a guide the user follows with another site open beside it.
@@ -597,6 +597,29 @@ export const CONCEPT_HELP: Record<ConceptKey, HelpEntry> = {
     when: 'A number written as one run of digits is split only for US and Israeli '
       + 'numbers, whose lengths are fixed. Any other is left unsplit, and those boxes '
       + 'are left empty rather than filled with a guess.',
+  },
+  salary: {
+    title: 'Your salary, as each form asks for it',
+    short: 'Before tax. For one figure instead of a range, leave the maximum empty or repeat the minimum.',
+    body: 'A box you can write in gets the whole of it: the range, the currency and the '
+      + 'period. A box for numbers only gets the number. A form that says monthly or yearly '
+      + 'gets that amount — neither is worked out from the other — and one that does not say '
+      + 'gets the period you choose here. Currency and period lists beside the amount are '
+      + 'filled too.',
+    when: 'It is left for you to check when a form takes one number and you keep a range, '
+      + 'says “$” without saying which dollar, asks for net pay or an hourly rate, or for a period you left '
+      + 'empty. Answer it once, or pick “Salary minimum” from the menu beside the box, and '
+      + 'that question is remembered. A question about your current salary never gets this one.',
+  },
+  conversion: {
+    title: 'Your salary in another currency',
+    short: 'A form that asks in another currency gets these amounts converted at the day’s rate.',
+    body: 'It happens when a form names one other currency, or its currency list is already on '
+      + 'one. The minimum is rounded down and the maximum up. The rates come from frankfurter.dev, at most once a day, and only when a form '
+      + 'needs one or you pick a currency to see here. The conversion is done here: nothing about you or '
+      + 'your salary is sent.',
+    when: 'A bare “$” is left for you, because it does not say which dollar. So is everything '
+      + 'in another currency when the rates cannot be had, or are more than two weeks old.',
   },
   latinNames: {
     title: 'Your name in Latin letters',

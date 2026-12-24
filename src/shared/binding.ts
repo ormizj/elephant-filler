@@ -19,12 +19,15 @@
  *
  * The parts of a phone number (`phoneParts.ts`) are offered only where a part could
  * be meant — a phone box, or a list that shows one — or every text box's menu would
- * carry six more lines of the same number.
+ * carry six more lines of the same number. A salary's minimum and maximum
+ * likewise only on a salary's box, its currency and period only on a list; the salary itself on any text box, because a
+ * question may ask for it in words nothing here knows.
  */
 
 import type { FieldId, InputKind, LessonTarget, Profile } from './types';
 import { fieldChoices, fieldValue, isCustomId } from './profileFields';
 import { isPhonePart } from './phoneParts';
+import { isSalaryField } from './salary';
 import { FIELD_LABELS } from './fieldKeys';
 import { matchesQuery } from './listSearch';
 
@@ -55,6 +58,10 @@ export function previewOf(value: string, max = PREVIEW_LENGTH): string {
 export interface BindContext {
   /** The box is a phone number's, or part of one: its parts are worth offering. */
   phoneBox?: boolean;
+  /** The box is a salary's, or a list beside one. */
+  salaryBox?: boolean;
+  /** What a field puts into this very box, where that depends on the box (a salary). */
+  valueFor?: (id: FieldId) => string | undefined;
 }
 
 export function bindChoices(
@@ -79,13 +86,18 @@ export function bindChoices(
   const several = new Set((profile.customFields ?? []).filter((f) => f.kind === 'choices').map((f) => f.id));
   const out: BindChoice[] = [];
   for (const { id, label } of fieldChoices(profile)) {
-    const value = fieldValue(profile, id);
+    const value = (context.valueFor ?? ((f) => fieldValue(profile, f)))(id);
     if (value === undefined) continue;
     if (kind === 'checkbox' && !(isCustomId(id) && yesNo.has(id))) continue;
     if (kind === 'checkboxes' && !(isCustomId(id) && several.has(id))) continue;
     const choice = kind === 'select' || kind === 'radio' || kind === 'checkboxes';
     if ((choice || kind === 'checkbox') && !fits(value, id)) continue;
     if (isPhonePart(id) && !choice && !context.phoneBox && kind !== 'tel') continue;
+    if (isSalaryField(id) && id !== 'salary' && !choice) {
+      if (!context.salaryBox) continue;
+      // A currency or a period goes in a list, never in the figure's own box.
+      if ((id === 'salaryCurrency' || id === 'salaryPeriod') && kind !== 'listbox') continue;
+    }
     out.push({ id, label, preview: previewOf(value), text: value, target: { field: id } });
   }
   return out;

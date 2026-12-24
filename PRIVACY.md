@@ -11,7 +11,7 @@ device it is installed on.
 All of the following is kept in `chrome.storage.local` on your own machine:
 
 - **Your profile** — the values you enter in Options to fill forms with: name,
-  email address, phone number, city, address, links, and the answers in any fields
+  email address, phone number, city, address, links, expected salary, and the answers in any fields
   of your own you add (for example years of experience or notice period).
 - **Your documents** — the CV and cover letter you upload, stored as files so
   they can be attached to a site's file input during a fill.
@@ -33,9 +33,9 @@ All of the following is kept in `chrome.storage.local` on your own machine:
   returns for it, and the email address of the connected account.
 
 None of this is transmitted to the author of this extension, and none of it is
-transmitted to any third party, with the two exceptions below.
+transmitted to any third party, with the three exceptions below.
 
-## The only two times data leaves your device
+## The only three times this extension leaves your device
 
 **1. The application you submit.** The extension fills form fields on the page;
 it never submits a form. When you press the site's own submit button, the details
@@ -61,6 +61,15 @@ and what stays. Sync runs when you press "Sync now", once at browser startup, an
 with "Sync automatically" on (the default) — a few seconds after anything that syncs
 changes on this browser, and when you open Options. A sync that
 fails because Google cannot be reached is tried again until it gets through.
+
+**3. Exchange rates, if you keep a salary.** When a form asks for your expected salary
+in another currency than the one you saved, or you pick a currency to convert to in Options, the
+extension fetches the day's exchange rates from [frankfurter.dev](https://frankfurter.dev),
+at most once a day. The request
+is the same for everyone — the whole table of rates — and carries nothing about you,
+your salary, the currencies involved or the page. Like any website, the service sees the
+IP address the request comes from. The conversion is done on your device. With no salary
+saved, no request is ever made.
 
 ## Reading web pages
 

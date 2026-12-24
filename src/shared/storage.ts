@@ -12,6 +12,7 @@ import type { JobUrlEntry, Lesson, Profile, Settings, StoredState } from './type
 import { DEFAULT_PROFILE, DEFAULT_SETTINGS } from './defaults';
 import { normalizeEntry } from './jobUrls';
 import { isPhonePart } from './phoneParts';
+import { isDerivedSalary } from './salary';
 import {
   diffStamps, lessonUnits, profileUnits, queueUnits, settingsUnits, type QueueChoices, type Stamps,
 } from './syncUnits';
@@ -85,8 +86,9 @@ export async function stampedSet(
 export function normalizeProfile(raw: unknown): Profile {
   const p = (raw ?? {}) as Partial<Profile> & { custom?: unknown };
   return {
-    // A part of a phone number is read off the numbers, never kept (`phoneParts.ts`).
-    values: Object.fromEntries(Object.entries(p.values ?? {}).filter(([k]) => !isPhonePart(k))),
+    // A part of a phone number is read off the numbers, never kept (`phoneParts.ts`);
+    // so is a salary's shape, off the amounts (`salary.ts`).
+    values: Object.fromEntries(Object.entries(p.values ?? {}).filter(([k]) => !isPhonePart(k) && !isDerivedSalary(k))),
     keywords: { ...(p.keywords ?? {}) },
     customFields: Array.isArray(p.customFields) ? p.customFields.map((f) => ({ ...f, keywords: [...(f.keywords ?? [])] })) : [],
   };

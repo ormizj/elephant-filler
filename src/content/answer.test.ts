@@ -115,3 +115,16 @@ describe('fieldsAnswering', () => {
     expect(fieldsAnswering(PROFILE, c, NO_DOCS)).toEqual([]);
   });
 });
+
+describe('fieldsAnswering — a salary', () => {
+  const profile: Profile = { values: { salaryMonthlyMin: '25,000', salaryMonthlyMax: '30,000' } };
+
+  it('an end of the range typed into the one box is that end', () => {
+    const c = cand('<label>Expected salary <input type="number" value="25000"></label>');
+    expect(fieldsAnswering(profile, c, NO_DOCS, { numeric: true })).toEqual(['salaryMin']);
+  });
+  it('the same number anywhere else is not a salary', () => {
+    const c = cand('<label>Users supported <input value="25000"></label>');
+    expect(fieldsAnswering(profile, c, NO_DOCS)).toEqual([]);
+  });
+});

@@ -24,6 +24,7 @@ export const TEXT_FIELDS: FieldKey[] = [
   // Last on purpose: this order is the tie-break between two fields scoring alike on
   // one box, and a box that only says "Phone" must stay the international number's.
   'phoneLocal',
+  'salaryCurrency', 'salaryPeriod', 'salaryMin', 'salaryMax', 'salary',
 ];
 
 /** The built-ins that are prose, not a value: edited as a text area in Options. */
@@ -37,11 +38,29 @@ export const LONG_TEXT_FIELDS: ReadonlySet<FieldKey> = new Set(['additionalInfo'
  */
 export const FIELD_KINDS: Partial<Record<FieldKey, readonly InputKind[]>> = {};
 
+/** What a salary is called. "Pay" but not a pay date, a payslip or a pay period. */
+const PAY = '(?:salary|salaries|compensation|remuneration|wages?|ctc|pay(?! ?(?:date|day|slip|period|frequency|method)))';
+export const PAY_WORDS = new RegExp(`\\b${PAY}\\b`);
+
 /**
  * The words that say a name is wanted in Latin letters: "First name (in English)",
  * "Name in Latin characters", "Romanized surname".
  */
 export const LATIN_MARK = /\b(latin|english|roman(i[sz]ed|i[sz]ation)?|transliterat\w*)\b/;
+
+const WANTED = '(?:expected|desired|target|requested|required|preferred|ideal|anticipated)';
+
+/**
+ * A salary that is not the one the user expects — what they earn, or earned — and a
+ * question *about* a salary, which wants a yes or a no: never the expected figure's box.
+ */
+export const SALARY_EXCLUDES: RegExp[] = [
+  /\b(current(ly)?|present(ly)?|previous(ly)?|prior|last|latest|existing|recent|past|former|history|drawn)\b/,
+  /\b(acceptable|comfortable|agree|okay|ok with|align(s|ed)?|within|willing|why)\b/,
+];
+const MIN_WORD = /\b(min|minimum|lowest)\b/;
+const MAX_WORD = /\b(max|maximum|highest)\b/;
+const PAY_UNIT = /\b(currency|period|frequency|basis)\b/;
 
 /**
  * Words a box must say somewhere before a field is in the running at all — the
@@ -53,6 +72,8 @@ export const FIELD_REQUIRES: Partial<Record<FieldKey, RegExp[]>> = {
   firstNameLatin: [LATIN_MARK],
   lastNameLatin: [LATIN_MARK],
   fullNameLatin: [LATIN_MARK],
+  salaryMin: [MIN_WORD],
+  salaryMax: [MAX_WORD],
 };
 
 /**
@@ -63,12 +84,18 @@ export const FIELD_REQUIRES: Partial<Record<FieldKey, RegExp[]>> = {
 export const FIELD_EXCLUDES: Partial<Record<FieldKey, RegExp[]>> = {
   // "First name (in English)" is the Latin spelling's box, not the name's.
   firstName: [LATIN_MARK],
-  lastName: [LATIN_MARK],
+  // "Last drawn salary" says "last".
+  lastName: [LATIN_MARK, PAY_WORDS],
   fullName: [LATIN_MARK],
   phone: [/\blocal\b/, /\bnational\b/],
   // "Phone number (include area code)" asks for the whole number, area code and all.
   phoneCountryCode: [/\b(with|include|including|incl|plus)\b/],
   phonePrefix: [/\b(with|include|including|incl|plus)\b/],
+  salary: [...SALARY_EXCLUDES, MIN_WORD, MAX_WORD, PAY_UNIT],
+  salaryMin: [...SALARY_EXCLUDES, MAX_WORD, PAY_UNIT],
+  salaryMax: [...SALARY_EXCLUDES, MIN_WORD, PAY_UNIT],
+  salaryCurrency: SALARY_EXCLUDES,
+  salaryPeriod: SALARY_EXCLUDES,
 };
 
 /**
@@ -85,6 +112,17 @@ const LAST_NAME = [/\blast ?name\b/, /\bfamily ?name\b/, /\bsurname\b/, /\blname
 const FULL_NAME = [
   /\bfull ?name\b/, /\byour ?name\b/, /^name$/,
   /\bcandidate ?name\b/, /\bapplicant ?name\b/,
+];
+
+/**
+ * The expected salary, asked for outright: "Desired salary", "Salary expectations", or a
+ * box that is nothing but "Salary". Not any sentence that says "salary".
+ */
+const SALARY_ASKED = [
+  new RegExp(`\\b${WANTED} (?:\\w+ ){0,3}${PAY}\\b`),
+  new RegExp(`\\b${WANTED}${PAY}\\b`),
+  new RegExp(`\\b${PAY} (?:\\w+ ){0,2}(?:expectations?|requirements?|expected|desired|required)\\b`),
+  new RegExp(`^(?:your )?(?:(?:gross|base|annual|yearly|monthly) )*${PAY}(?: range)?[\\s*:?]*(?:\\(.*\\))?[\\s*:?]*$`),
 ];
 
 export const FIELD_KEYWORDS: Record<FieldKey, RegExp[]> = {
@@ -136,6 +174,14 @@ export const FIELD_KEYWORDS: Record<FieldKey, RegExp[]> = {
     /\badditional ?info(rmation)?\b/, /\badditional ?(comments?|notes?|details)\b/,
     /\bcomments\b/, /\banything else\b/, /\bother ?information\b/,
   ],
+  salary: SALARY_ASKED,
+  // `FIELD_REQUIRES` asks for the minimum's and the maximum's own word beside these.
+  salaryMin: [...SALARY_ASKED, new RegExp(`\\b(?:min|minimum|lowest) (?:\\w+ ){0,3}${PAY}\\b`), new RegExp(`\\b${PAY} (?:min|minimum)\\b`)],
+  salaryMax: [...SALARY_ASKED, new RegExp(`\\b(?:max|maximum|highest) (?:\\w+ ){0,3}${PAY}\\b`), new RegExp(`\\b${PAY} (?:max|maximum)\\b`)],
+  // Only words that say pay: a bare "Currency" is found beside the figure instead
+  // (`content/salaryBox.ts`).
+  salaryCurrency: [new RegExp(`\\b${PAY} (?:\\w+ ){0,2}currency\\b`), new RegExp(`\\bcurrency (?:\\w+ ){0,3}${PAY}\\b`)],
+  salaryPeriod: [/\b(?:salary|compensation|pay|wage) (?:\w+ ){0,2}(?:period|frequency|basis)\b/],
   resume: [/\bresume\b/, /\bcv\b/, /\bcurriculum vitae\b/, /\bre ?sume\b/],
 };
 
@@ -161,6 +207,7 @@ export const FIELD_ORDER: FieldKey[] = [
   'fullNameLatin', 'firstNameLatin', 'lastNameLatin',
   'linkedin', 'github', 'website', 'portfolio',
   'address', 'city', 'state', 'zip', 'country',
+  'salary', 'salaryMin', 'salaryMax', 'salaryCurrency', 'salaryPeriod',
   'additionalInfo',
 ];
 
@@ -255,6 +302,11 @@ export const FIELD_LABELS: Record<FieldKey, string> = {
   country: 'Country',
   coverLetter: 'Cover letter',
   additionalInfo: 'Additional information',
+  salary: 'Expected salary',
+  salaryMin: 'Salary minimum',
+  salaryMax: 'Salary maximum',
+  salaryCurrency: 'Salary currency',
+  salaryPeriod: 'Salary period',
   resume: 'Résumé / CV',
 };
 

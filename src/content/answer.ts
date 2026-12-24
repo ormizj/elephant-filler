@@ -16,6 +16,7 @@ import type { FieldId, Profile } from '../shared/types';
 import { fieldChoices, fieldValue } from '../shared/profileFields';
 import { normalizeAnswer, samePhone } from '../shared/learning';
 import { isPhonePart, samePhonePart } from '../shared/phoneParts';
+import { isSalaryField, salaryValue, sameSalary, type SalaryBox } from '../shared/salary';
 import type { Candidate } from './fieldDetect';
 import { choiceFor, hasValue, optionFor, radioFor } from './fill';
 import { isCombobox, widgetValue } from '../shared/widgets';
@@ -56,8 +57,11 @@ export function readAnswer(cand: Candidate): string {
  * Every field whose stored value would have produced what the input holds now.
  * Several is a real answer — the city and the state both "Haifa" — and it is the
  * caller's to refuse (`decideLearning`), not this file's to break the tie.
+ *
+ * `salaryBox` is given only for a box already taken for a salary: a "30000" typed
+ * anywhere else is not a salary because it happens to equal one.
  */
-export function fieldsAnswering(profile: Profile, cand: Candidate, docs: Docs): FieldId[] {
+export function fieldsAnswering(profile: Profile, cand: Candidate, docs: Docs, salaryBox?: SalaryBox): FieldId[] {
   const el = cand.el;
   if (!hasValue(el, cand.group)) return [];
 
@@ -78,7 +82,9 @@ export function fieldsAnswering(profile: Profile, cand: Candidate, docs: Docs): 
   const country = fieldValue(profile, 'country');
   const out: FieldId[] = [];
   for (const { id } of fieldChoices(profile)) {
-    const value = fieldValue(profile, id);
+    const salary = isSalaryField(id);
+    if (salary && !salaryBox) continue;
+    const value = salary ? salaryValue(profile, id, salaryBox!) : fieldValue(profile, id);
     if (!value) continue;
     const part = isPhonePart(id);
     let same: boolean;
@@ -99,7 +105,8 @@ export function fieldsAnswering(profile: Profile, cand: Candidate, docs: Docs): 
     } else {
       // A phone number is one answer however it is punctuated: the international
       // number typed over the local one is the user moving the box to that field.
-      same = normalizeAnswer(value) === current || samePhone(value, raw) || (part && samePhonePart(value, raw));
+      same = normalizeAnswer(value) === current || samePhone(value, raw) || (part && samePhonePart(value, raw))
+        || (salary && sameSalary(raw, value));
     }
     if (same) out.push(id);
   }

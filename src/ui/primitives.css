@@ -271,8 +271,9 @@ select:not([multiple]) {
  * load-bearing (the E2E suite asserts on `.cf-dot.none`) — only the presentation
  * moved, from a text glyph to a masked SVG. The icon is `--on-status` masked to
  * the shape in `--i`, so the coloured circle stays and any icon set drops in; the
- * legend dots use the same classes and inherit it. One size everywhere: a check
- * that is bigger here than there reads as a different mark.
+ * legend dots use the same classes and inherit it. One size everywhere (a check
+ * that is bigger here than there reads as a different mark), but beside the sync
+ * state's small print: see `.cf-sync`.
  */
 .cf-dot {
   position: relative;
@@ -330,10 +331,18 @@ select:not([multiple]) {
   --i: var(--icon-dash);
 }
 
-/* The sync state beside its words (Options badge, popup footer): a whole-pixel line,
-   so the dot is centred on it without falling between two pixels. */
+/* The sync state beside its words (Options badge, popup footer): small print, so a
+   smaller dot, its icon a fuller 8px to stay readable. An even line, so the dot is
+   centred on it without falling between two pixels. */
 .cf-sync {
-  line-height: 17px;
+  line-height: 16px;
+}
+.cf-sync .cf-dot {
+  width: 12px;
+  height: 12px;
+}
+.cf-sync .cf-dot::before {
+  inset: 2px;
 }
 
 /**

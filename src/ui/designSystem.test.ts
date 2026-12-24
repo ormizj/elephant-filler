@@ -297,7 +297,8 @@ describe('design system — every status is complete', () => {
 /**
  * Every ✓ is one mark: a 16px clay dot, its check in the ink the accent carries (light
  * on the light scheme, dark on the dark one). They used to be 12, 14, 16 and 20px, in
- * three colours, and the sync badge's was a speck nobody could read.
+ * three colours. The sync state's is the one smaller copy: 12px beside its small print,
+ * with a fuller tick (8px), because at the shared inset it was a speck nobody could read.
  */
 describe('design system — one check mark', () => {
   it('done is the accent, and the ink on it is the accent\'s own, in both schemes', () => {
@@ -307,12 +308,18 @@ describe('design system — one check mark', () => {
     }
   });
 
-  it('no surface gives a dot a size of its own', () => {
+  it('no surface gives a dot a size of its own, but the sync state', () => {
     const offenders = CSS.flatMap(([path, text]) =>
       [...text.replace(/\/\*[\s\S]*?\*\/|:not\([^)]*\)/g, '').matchAll(/([^{}]*\.cf-dot[^{}]*)\{([^{}]*)\}/g)]
         .filter((m) => /(^|[;\s])(width|height)\s*:/.test(m[2]))
         .map((m) => `${path}: ${m[1].trim()}`));
-    expect(offenders).toEqual(['ui/primitives.css: .cf-dot']);
+    expect(offenders).toEqual(['ui/primitives.css: .cf-dot', 'ui/primitives.css: .cf-sync .cf-dot']);
+  });
+
+  it('the dot is 16px, and 12px with an 8px icon in the sync state', () => {
+    expect(primitivesCss).toMatch(/\n\.cf-dot \{[^}]*width: 16px;\s*height: 16px;/);
+    expect(primitivesCss).toMatch(/\n\.cf-sync \.cf-dot \{\s*width: 12px;\s*height: 12px;/);
+    expect(primitivesCss).toMatch(/\n\.cf-sync \.cf-dot::before \{\s*inset: 2px;/);
   });
 
   it('a surface draws a check with .cf-dot, never with the icon itself', () => {

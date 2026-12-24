@@ -866,7 +866,9 @@ stay the class names (E2E asserts `.cf-dot.none`). **Every ✓ is one mark**: a 
 dot with its icon at 70%, the check white in light and dark in dark. There is no green:
 `--ok`, `--ok-weak` and `--on-status` are `--accent`, `--accent-weak` and `--accent-fg`,
 so filled, done, synced and saved look alike everywhere, the outline on the page included;
-no surface sizes a dot or draws the icon itself (`designSystem.test.ts`). Both the dots and the stat
+no surface sizes a dot or draws the icon itself (`designSystem.test.ts`). The one
+smaller copy is the sync state's (`.cf-sync`, the Options badge and the popup line):
+12px with an 8px icon, beside its small print. Both the dots and the stat
 tiles are keyed on `.high/.low/.none` *and* `.ok/.warn/.none`, because the modal
 renders from the `MatchConfidence` value and the options queue from the tone —
 spell any new status in both lists or one surface silently loses its colour.

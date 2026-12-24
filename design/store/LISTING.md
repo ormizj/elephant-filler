@@ -14,9 +14,9 @@ justification 1,000; test instructions 500. Every block below fits.
 
 ## Package
 
-Upload `../../chromium-filler-v1.0.4-store.zip`.
+Upload `../../chromium-filler-v1.0.5-store.zip`.
 
-**Not** `../../chromium-filler-v1.0.4.zip` — that one nests everything under a
+**Not** `../../chromium-filler-v1.0.5.zip` — that one nests everything under a
 `chromium-filler/` folder for GitHub / "Load unpacked", and the store does not
 descend into a wrapper. `npm run package` builds both, and fails loudly if
 the store archive has no `manifest.json` at its root.

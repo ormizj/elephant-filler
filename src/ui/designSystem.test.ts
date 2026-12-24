@@ -294,6 +294,33 @@ describe('design system — every status is complete', () => {
   });
 });
 
+/**
+ * Every ✓ is one mark: a 16px clay dot, its check in the ink the accent carries (light
+ * on the light scheme, dark on the dark one). They used to be 12, 14, 16 and 20px, in
+ * three colours, and the sync badge's was a speck nobody could read.
+ */
+describe('design system — one check mark', () => {
+  it('done is the accent, and the ink on it is the accent\'s own, in both schemes', () => {
+    for (const [token, source] of [['--ok', '--accent'], ['--ok-weak', '--accent-weak'], ['--on-status', '--accent-fg']]) {
+      const values = [...tokensCss.matchAll(new RegExp(`(?:^|\\s)${token}:\\s*([^;]+);`, 'g'))].map((m) => m[1]);
+      expect(values, `${token} is said once, as ${source}`).toEqual([`var(${source})`]);
+    }
+  });
+
+  it('no surface gives a dot a size of its own', () => {
+    const offenders = CSS.flatMap(([path, text]) =>
+      [...text.replace(/\/\*[\s\S]*?\*\/|:not\([^)]*\)/g, '').matchAll(/([^{}]*\.cf-dot[^{}]*)\{([^{}]*)\}/g)]
+        .filter((m) => /(^|[;\s])(width|height)\s*:/.test(m[2]))
+        .map((m) => `${path}: ${m[1].trim()}`));
+    expect(offenders).toEqual(['ui/primitives.css: .cf-dot']);
+  });
+
+  it('a surface draws a check with .cf-dot, never with the icon itself', () => {
+    const offenders = CSS.filter(([p, t]) => !p.startsWith('ui/') && t.includes('--icon-check')).map(([p]) => p);
+    expect(offenders).toEqual([]);
+  });
+});
+
 describe('design system — the host-page palette mirrors the tokens', () => {
   const valueIn = (block: string, token: string): string | undefined =>
     block.match(new RegExp(`${token}\\s*:\\s*(#[0-9a-fA-F]{3,8})`))?.[1]?.toLowerCase();

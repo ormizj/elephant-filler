@@ -1135,7 +1135,7 @@ function initHelp(): void {
     'You save your details and your CV once, on the Profile tab.',
     'You open a job posting — by hand, or from the queue.',
     'Every input on the page goes past the extension. What it recognises is filled and '
-      + 'outlined green; what it only suspects is outlined yellow; what it does not know you '
+      + 'outlined in clay; what it only suspects is outlined yellow; what it does not know you '
       + 'answer yourself. The pill in the corner says it is on.',
     'More fields appearing — a form opening, the next page of one — are filled as they appear.',
     'When you answer a question yourself, the answer is remembered — the pill says so, with '
@@ -3250,8 +3250,8 @@ async function renderGettingStarted(): Promise<void> {
     li.className = `startstep${step.done ? ' done' : ''}`;
 
     const mark = document.createElement('span');
-    mark.className = 'startstep-mark';
-    mark.textContent = step.done ? '✓' : '';
+    mark.className = `startstep-mark${step.done ? ' cf-dot ok' : ''}`;
+    mark.setAttribute('role', 'img');
     // The tick is a state, not decoration, and the class carrying it is invisible
     // to a screen reader.
     mark.setAttribute('aria-label', step.done ? 'done' : 'to do');

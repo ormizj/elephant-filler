@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  POSTINGS_HELP, CONCEPT_HELP, DEVICE_ONLY_TEXT, DOT_LEGEND, FEEDBACK_HELP, LOCAL_SCOPE_TEXT, SETTINGS_HELP, SYNC_SCOPE_TEXT,
+  POPUP_TAG_HELP, POSTINGS_HELP, CONCEPT_HELP, DEVICE_ONLY_TEXT, DOT_LEGEND, FEEDBACK_HELP, LOCAL_SCOPE_TEXT, SETTINGS_HELP, SYNC_SCOPE_TEXT,
   SYNC_SETUP_STEPS, SYNC_TROUBLESHOOTING, type HelpEntry,
 } from './help';
 import { LOCAL_SETTINGS, SYNCED_SETTINGS, SYNC_DOMAINS } from './syncUnits';
@@ -12,6 +12,7 @@ const ALL: Array<[string, HelpEntry]> = [
   ...Object.entries(CONCEPT_HELP),
   ...Object.entries(POSTINGS_HELP),
   ...Object.entries(FEEDBACK_HELP),
+  ...Object.entries(POPUP_TAG_HELP),
 ];
 
 describe('help catalog', () => {

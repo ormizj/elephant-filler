@@ -59,6 +59,8 @@ store.
 - **`page=popup&queue=running`** (and `page=options&queue=running`) — a queue
   already running on the seed's newest waiting batch: the popup's queue block with
   Stop queue, Options' panel with Stop queue (the mock's `seedQueue`).
+- **`page=popup&tag=on|filled|blocked`** — the popup with its tag's `?` open (with
+  `&queue=running`, the queue tag's).
 - **`page=bind`** is the field chip beside a box on a fake posting, and its menu:
   `&state=closed` (a recognised box), `open` (its menu: the search, what fills the
   box, the recent picks and "n more details"), `new` ("Set field", dashed), `ignored`
@@ -306,7 +308,7 @@ One row per **input** (`FieldMatch`): `question`, `kind`, `field?` (absent = not
 recognised yet), `source` (`lesson`/`heuristic`/`keyword`/`none`), `confidence`,
 `filled`, `kept` (left alone because it already held an answer), `learned`,
 `answered` (the user typed the answer), `ignored`, `later`. `matchStatus` makes
-`filled`/`kept`/`ignored`/`answered` green. **A row has no buttons** — the report
+`filled`/`kept`/`ignored`/`answered` done (the clay ✓). **A row has no buttons** — the report
 only reports; its tag says Learned / Saved / Yours / Won't fill when typing changed it.
 
 **The report holds still.** Rows are banded once, at the first sweep (new, then
@@ -719,13 +721,15 @@ the tabs), `pillQueueText`, `queueStateText(state, batchName)`, `queueCountText`
 
 ### Surfaces
 - **Popup** — the on/off switch in the header (the same act as the card's; off
-  reads "Paused on this browser"), Fill (100%, or "Show report" when the card is
+  reads "Paused on this browser"), beside it the **tag** — `can’t fill` · `paused` ·
+  `queue` · `filled` · `on`, the first that holds (`popupTag`; `POPUP_TAG_TEXT`) — with a
+  `?` that explains the word showing now (`POPUP_TAG_HELP`), Fill (100%, or "Show report" when the card is
   folded — it fills one page even while paused), then Queue · Options in equal
   halves, never hidden — Queue is **Start queue** while a batch waits and no queue runs
   (`startableBatch`: the one Options' Start offers),
   else the way to the paste box; "Reset this page" under the
   detail line once something was filled; the queue block (while the queue runs, on
-  any tab) with Stop queue across it — no Skip or Next, which live on the posting's
+  any tab), below both button rows, with Stop queue across it — no Skip or Next, which live on the posting's
   pill; the popup stays open on a Stop. With nothing to start, Queue deep-links to the URL importer. The footer carries the
   sync line (below) once an account is connected.
 - **Options** — six tabs: Queue · Profile · Questions · Settings · Sync · Help,
@@ -830,8 +834,7 @@ the tabs), `pillQueueText`, `queueStateText(state, batchName)`, `queueCountText`
   expiring the sign-in drops the tokens, so hiding the badge while not connected hid
   the one failure that needs the user. A clay ✓ (`.cf-dot.accent`) on a plain chip is
   synced — the normal state recedes, and a clay tint would pass for the red — red ✕
-  (`err`, the one tinted chip) is failed, and `.cf-dot.idle` (a grey dash) the two neutral states; green stays the
-  colour of a filled field. Pressing it opens the Sync tab's Sync view, where
+  (`err`, the one tinted chip) is failed, and `.cf-dot.idle` (a grey dash) the neutral states. Pressing it opens the Sync tab's Sync view, where
   **`#sync-problem`** says why under the account line until a sync succeeds or the
   user connects (with Combine anyway for an email mismatch alone). `lastError` is
   stored only by a run that really failed: never a refused press, nor a run cut off by
@@ -859,7 +862,11 @@ Colour lives **only** in tokens.css. The primary button has one fill
 `.btn-primary` and nowhere else. Status dots are `--on-status` masked to a
 per-status SVG (`--icon-check/alert/x/dash`), so the coloured circle keeps a
 distinct *shape* — status is never colour alone, and `.cf-dot.ok/.warn/.none`
-stay the class names (E2E asserts `.cf-dot.none`). Both the dots and the stat
+stay the class names (E2E asserts `.cf-dot.none`). **Every ✓ is one mark**: a 16px clay
+dot with its icon at 70%, the check white in light and dark in dark. There is no green:
+`--ok`, `--ok-weak` and `--on-status` are `--accent`, `--accent-weak` and `--accent-fg`,
+so filled, done, synced and saved look alike everywhere, the outline on the page included;
+no surface sizes a dot or draws the icon itself (`designSystem.test.ts`). Both the dots and the stat
 tiles are keyed on `.high/.low/.none` *and* `.ok/.warn/.none`, because the modal
 renders from the `MatchConfidence` value and the options queue from the tone —
 spell any new status in both lists or one surface silently loses its colour.
@@ -1648,7 +1655,7 @@ deep-links there rather than carrying a copy, and `CONCEPT_HELP.syncClient` says
 - **A label-less `highlight` re-colours an existing chip; it must never remove one.**
   `confirmField` re-colours a field's outline after a Confirm and passes no label,
   because nothing has been renamed. Removing the chip there unnames the one field the
-  user has just acted on; leaving the stripe alone leaves a yellow chip on a green
+  user has just acted on; leaving the stripe alone leaves a yellow chip on a clay
   mark. `retintTag` is the whole of it.
 - Field matching normalizes attributes with diacritics stripped, so "Résumé"
   matches "resume" (`normalizeAttr` in `src/shared/fieldKeys.ts`).

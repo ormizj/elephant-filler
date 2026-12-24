@@ -71,7 +71,7 @@ describe('naming a mark on the page', () => {
    * `confirmField` re-colours a field's outline after a Confirm and passes no label,
    * because nothing has been renamed — only whether the value went in has changed.
    * Dropping the chip there would take the name off the one field the user has just
-   * acted on; leaving the stripe alone would leave a yellow chip on a green mark.
+   * acted on; leaving the stripe alone would leave a yellow chip on a clay mark.
    */
   it('re-colours a chip without a label, and keeps what it says', () => {
     const el = input();

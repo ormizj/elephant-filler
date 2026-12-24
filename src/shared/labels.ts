@@ -87,6 +87,20 @@ export const FLOW_TEXT: Record<FlowKey, FlowText> = {
 };
 
 /**
+ * The tag in the popup's header: what the extension is doing on the tab in front.
+ * `help.ts` `POPUP_TAG_HELP` explains each one, behind the `?` beside it.
+ */
+export type PopupTag = 'blocked' | 'paused' | 'queue' | 'filled' | 'on';
+
+export const POPUP_TAG_TEXT: Record<PopupTag, string> = {
+  blocked: 'can’t fill',
+  paused: 'paused',
+  queue: 'queue',
+  filled: 'filled',
+  on: 'on',
+};
+
+/**
  * The verbs on the extension's buttons. Kept together so the same action reads
  * the same on every surface — the card's footer, its rows, the popup.
  */

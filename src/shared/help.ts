@@ -13,6 +13,7 @@
  */
 
 import type { Settings } from './types';
+import type { PopupTag } from './labels';
 import type { LocalSetting, SyncDomain } from './syncUnits';
 
 export interface HelpEntry {
@@ -406,7 +407,7 @@ export const CONCEPT_HELP: Record<ConceptKey, HelpEntry> = {
     body: 'Every input on every page goes past the extension. It reads what each one asks '
       + '— the label, or the words written above the box — and checks it against what it '
       + 'has learned, its own knowledge of the common fields, and the wordings you gave '
-      + 'your own fields. What it is sure of is filled straight away and outlined green; '
+      + 'your own fields. What it is sure of is filled straight away and outlined in clay; '
       + 'what it only suspects is outlined yellow and left for you; what it does not know '
       + 'you answer yourself, and your answer is remembered for the next form that asks. '
       + 'When more fields appear — a form opening, the next page of one — the '
@@ -470,8 +471,8 @@ export const CONCEPT_HELP: Record<ConceptKey, HelpEntry> = {
   },
   dots: {
     title: 'What the dots mean',
-    short: 'Green is done, yellow is worth a look, grey is a question it does not know yet.',
-    body: 'Green: the answer is in the box — filled now, already there, or typed by you. '
+    short: 'A clay check is done, yellow is worth a look, grey is a question it does not know yet.',
+    body: 'Clay: the answer is in the box — filled now, already there, or typed by you. '
       + 'Yellow: the extension has a guess, or knows the question but has nothing in your '
       + 'profile for it — type the answer, or add the value in Options. Grey: a question it '
       + 'does not recognise yet — answer it yourself, and the answer is remembered for the '
@@ -678,6 +679,34 @@ export const DOT_LEGEND: Array<{ status: 'high' | 'low' | 'none'; label: string 
   { status: 'low', label: 'a guess, or nothing in your profile for it' },
   { status: 'none', label: 'a question it does not know yet' },
 ];
+
+/* ---------------- The popup's tag ---------------- */
+
+/** The tag in the popup's header (`POPUP_TAG_TEXT`), explained behind its `?`. */
+export const POPUP_TAG_HELP: Record<PopupTag, HelpEntry> = {
+  blocked: {
+    title: 'Can’t fill this page',
+    body: 'The extension can’t read this page. Browser pages and the extension store are closed to it. '
+      + 'A page that was already open when the extension was installed or updated needs a reload.',
+  },
+  paused: {
+    title: 'Paused',
+    body: 'The switch is off, so nothing is filled or learned in this browser. Fill still fills this page, once.',
+  },
+  queue: {
+    title: 'A queue tab',
+    body: 'This tab belongs to your queue. Closing a posting’s tab, or pressing Next → on it, marks the '
+      + 'posting done and opens the next one.',
+  },
+  filled: {
+    title: 'Filled',
+    body: 'Your details went into at least one box on this page. Check them, then submit on the site yourself.',
+  },
+  on: {
+    title: 'On',
+    body: 'The extension is on, and nothing has been filled on this page yet. It fills a form as soon as one appears.',
+  },
+};
 
 /* ---------------- Feedback ---------------- */
 

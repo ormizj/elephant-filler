@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ACTION_LABELS } from '../shared/labels';
+import { POPUP_TAG_HELP } from '../shared/help';
 import type { SessionState, StatusResponse, SyncState } from '../shared/messages';
 import { MSG } from '../shared/messages';
 import { saveProfile } from '../shared/storage';
@@ -90,7 +91,7 @@ describe('popup render', () => {
     await mountPopup(matched());
     const badge = document.getElementById('site-status')!;
     const primary = document.getElementById('primary') as HTMLButtonElement;
-    expect(badge.textContent).toBe('ready');
+    expect(badge.textContent).toBe('on');
     expect(document.getElementById('detail')!.textContent).toMatch(/nothing filled/i);
     expect(primary.textContent).toBe('Fill');
     expect(primary.disabled).toBe(false);
@@ -118,7 +119,7 @@ describe('popup render', () => {
     await mountPopup(undefined);
     const badge = document.getElementById('site-status')!;
     const primary = document.getElementById('primary') as HTMLButtonElement;
-    expect(badge.textContent).toBe('n/a');
+    expect(badge.textContent).toBe('can’t fill');
     expect(document.getElementById('detail')!.textContent).toMatch(/can.t be filled/i);
     expect(primary.disabled).toBe(true);
   });
@@ -192,7 +193,51 @@ describe('popup render', () => {
   });
 });
 
+describe('what the tag means', () => {
+  // An earlier test leaves the switch off in the store.
+  beforeEach(() => chrome.storage.local.remove('settings'));
+
+  const help = () => document.querySelector<HTMLButtonElement>('header .cf-help-btn')!;
+  const panel = () => document.getElementById('status-help')!;
+
+  it.each([
+    ['blocked', undefined],
+    ['on', matched()],
+    ['filled', matched({ hasRun: true, filledCount: 5 })],
+    ['queue', matched({ inQueue: true })],
+  ] as const)('explains "%s", the tag showing now, and folds again', async (tag, status) => {
+    await mountPopup(status);
+    expect(panel().hidden).toBe(true);
+    expect(help().getAttribute('aria-label')).toContain(document.getElementById('site-status')!.textContent!);
+    help().click();
+    expect(panel().hidden).toBe(false);
+    expect(panel().textContent).toContain(POPUP_TAG_HELP[tag].body);
+    help().click();
+    expect(panel().hidden).toBe(true);
+  });
+
+  it('follows the tag while it is open', async () => {
+    await mountPopup(matched());
+    help().click();
+    const sw = document.getElementById('on') as HTMLInputElement;
+    sw.checked = false;
+    sw.dispatchEvent(new Event('change'));
+    await flush();
+    expect(panel().hidden).toBe(false);
+    expect(panel().textContent).toContain(POPUP_TAG_HELP.paused.body);
+    expect(help().getAttribute('aria-label')).toContain('paused');
+  });
+});
+
 describe('queue session', () => {
+  it('stands below both rows of buttons', async () => {
+    mockSession(session());
+    await mountPopup(matched());
+    const block = document.getElementById('session')!;
+    expect(block.previousElementSibling!.contains(document.getElementById('open-queue'))).toBe(true);
+    expect(block.nextElementSibling!.id).toBe('sync-line');
+  });
+
   it('hides the session strip when no session is running', async () => {
     mockSession({ active: false, batchSize: 5, progress: {
       total: 0, queued: 0, inFlight: 0, done: 0, ratio: 0,

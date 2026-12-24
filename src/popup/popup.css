@@ -44,9 +44,13 @@ h1 {
   margin: 0;
 }
 
-/* The site-status chip and the on/off switch hold the right of the brand row. */
-#site-status {
+/* The status tag with its `?`, and the on/off switch, hold the right of the brand
+   row. The tag and its `?` are one object, and never wrap apart. */
+.status-tag {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
 }
 
 .detail {
@@ -128,7 +132,7 @@ button.reset-link {
  * and nothing else in the popup is about it.
  */
 .session {
-  margin-bottom: var(--space-5);
+  margin-top: var(--space-5);
   padding: var(--space-5);
   border-radius: var(--radius-card);
   background: var(--surface);

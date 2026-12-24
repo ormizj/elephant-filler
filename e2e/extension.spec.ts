@@ -2257,7 +2257,35 @@ test('Sync: the redirect URI is this browser\'s, and Connect waits for a client'
     // Never connected, so neither of these can do anything.
     await expect(page.locator('#sync-now')).toBeDisabled();
     await expect(page.locator('#sync-disconnect')).toBeDisabled();
+    // Sync now first, Disconnect last; the middle one reads Switch account once connected.
+    expect(await page.locator('.actions:has(> #sync-now) > button').evaluateAll((els) => els.map((el) => el.id)))
+      .toEqual(['sync-now', 'sync-connect', 'sync-disconnect']);
   });
+});
+
+// The strip is opaque and stands over a tab's first section, so a ring drawn outside
+// the section lost its top edge there.
+test('Options: the ring where a link lands is whole, and moves nothing', async () => {
+  const page = await context.newPage();
+  try {
+    await page.goto(`chrome-extension://${extId}/src/options/options.html#profile&at=profile-section`);
+    await page.waitForFunction(() => document.body.dataset.ready === '1');
+    const got = await page.evaluate(() => {
+      const el = document.getElementById('profile-section')!;
+      const boxes = () => JSON.stringify([el, ...el.querySelectorAll('*')].map((n) => {
+        const r = n.getBoundingClientRect();
+        return [r.left, r.top + scrollY, r.width, r.height];
+      }));
+      el.classList.remove('flash');
+      const before = boxes();
+      el.classList.add('flash');
+      const s = getComputedStyle(el);
+      return { same: before === boxes(), style: s.outlineStyle, width: s.outlineWidth, offset: s.outlineOffset, shadow: s.boxShadow };
+    });
+    expect(got).toEqual({ same: true, style: 'solid', width: '2px', offset: '-2px', shadow: 'none' });
+  } finally {
+    await page.close();
+  }
 });
 
 test('Sync: the setup guide is a view of Help, and carries this browser\'s redirect URI', async () => {

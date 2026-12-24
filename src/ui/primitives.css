@@ -271,22 +271,23 @@ select:not([multiple]) {
  * load-bearing (the E2E suite asserts on `.cf-dot.none`) — only the presentation
  * moved, from a text glyph to a masked SVG. The icon is `--on-status` masked to
  * the shape in `--i`, so the coloured circle stays and any icon set drops in; the
- * 12px view-tab dots and the legend dots use the same classes and inherit it.
+ * legend dots use the same classes and inherit it. One size everywhere: a check
+ * that is bigger here than there reads as a different mark.
  */
 .cf-dot {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   flex: none;
 }
 .cf-dot::before {
   content: '';
   position: absolute;
-  inset: 22%;
+  inset: 15%;
   background: var(--on-status);
   -webkit-mask: var(--i) center / contain no-repeat;
   mask: var(--i) center / contain no-repeat;
@@ -304,8 +305,8 @@ select:not([multiple]) {
   --i: var(--icon-alert);
 }
 
-/* The sync badge's two outcomes: in step (the accent, apart from the green of a
-   filled field) and failed — a real fault, so the red and the cross. */
+/* The sync badge's two outcomes: in step (the same clay check as a filled field) and
+   failed — a real fault, so the red and the cross. */
 .cf-dot.accent {
   background: var(--accent);
   --i: var(--icon-check);
@@ -329,15 +330,10 @@ select:not([multiple]) {
   --i: var(--icon-dash);
 }
 
-/* The sync state beside its words (Options badge, popup footer). A whole-pixel line,
-   and the dot half a pixel down: centred on the capitals, not on the line box. */
+/* The sync state beside its words (Options badge, popup footer): a whole-pixel line,
+   so the dot is centred on it without falling between two pixels. */
 .cf-sync {
   line-height: 17px;
-}
-.cf-sync .cf-dot {
-  width: 12px;
-  height: 12px;
-  top: 0.5px;
 }
 
 /**
@@ -1107,10 +1103,13 @@ select:not([multiple]) {
   justify-content: center;
   width: 28px;
   height: 28px;
-  padding: 0;
+  /* The disc (below) is painted on the content box alone: 22px, a 2px edge round
+     the glyph, whatever the size of the target. */
+  padding: 3px;
   border: none;
   border-radius: var(--radius-pill);
   background: transparent;
+  background-clip: content-box;
   cursor: pointer;
   /* A `min-height` from a surface's own bare `button` rule beats a `height`, and
      options.css has one (`button { min-height: var(--tap) }`) — which made every
@@ -1139,9 +1138,10 @@ select:not([multiple]) {
 
 /* Pressed = its panel is open, so the button reads as a state, not just an
    action. With no resting fill this is the only thing marking it, so the disc
-   comes back here — and only here. */
+   comes back here — and only here. `background-color`, never the shorthand: that
+   resets the clip, and the disc fills the whole target again. */
 .cf-help-btn[aria-expanded='true'] {
-  background: var(--accent-weak);
+  background-color: var(--accent-weak);
 }
 
 .cf-help-btn[aria-expanded='true']::before {
@@ -1154,6 +1154,7 @@ select:not([multiple]) {
   .cf-help-btn {
     width: var(--tap);
     height: var(--tap);
+    padding: calc((var(--tap) - 22px) / 2);
   }
 }
 

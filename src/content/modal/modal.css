@@ -40,7 +40,7 @@
  * reason this state is now a block rather than a strip.
  *
  * Keyed on `.cf-applied` (which `modal.ts` adds for that state alone) rather than
- * on the `ok` tone: a green banner is not by itself a receipt, and the setup
+ * on the `ok` tone: an `ok` banner is not by itself a receipt, and the setup
  * panel's confident verdict must not render at a headline size.
  */
 .cf-flow.ok.cf-applied {
@@ -48,11 +48,6 @@
 }
 .cf-flow.ok.cf-applied .cf-flow-title {
   font-size: var(--text-lg);
-}
-/* Scaled to the headline it now sits beside. */
-.cf-flow.ok.cf-applied .cf-flow-head > .cf-dot {
-  width: 20px;
-  height: 20px;
 }
 
 /* The outcome on the header strip, which never scrolls away. */
@@ -82,7 +77,7 @@
   }
 }
 
-/* The footer's Apply once it has nothing left to do. Green rather than greyed:
+/* The footer's Apply once it has nothing left to do. Filled rather than greyed:
    it is reporting success, not refusing to act, and the two must not look the
    same. `aria-disabled` still keeps it out of the tab order's promises. */
 button.cf-btn.cf-applied-btn,

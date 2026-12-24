@@ -104,6 +104,11 @@ async function bootPage(name: 'popup' | 'options'): Promise<void> {
 
   await import(/* @vite-ignore */ `${base}/${name}.ts`);
 
+  // The popup's tag explained: its `?` pressed (`&tag=on|filled|blocked`).
+  if (name === 'popup' && params.has('tag')) {
+    document.querySelector<HTMLButtonElement>('#status-tag .cf-help-btn')?.click();
+  }
+
   // The Queue tab right after one press of "Add to queue", over the list the links
   // just joined: the line beside the button with its Undo. It goes on its own
   // after ADD_RESULT_MS — hover it to keep it for a screenshot.

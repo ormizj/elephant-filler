@@ -268,7 +268,9 @@ function storageRemove(keys: string | string[]): Promise<void> {
 
 /* --- Fake content script: the popup talks to a "matched" page. --- */
 
-let hasRun = false;
+/** `&tag=filled|blocked` (on `page=popup`): the page already filled, or one that never answers. */
+const popupTagParam = new URLSearchParams(location.search).get('tag');
+let hasRun = popupTagParam === 'filled';
 const REPORTED = 6;
 const FILLED = 5;
 
@@ -516,7 +518,7 @@ const mockChrome = {
     // callback for the questions only the top frame answers.
     sendMessage(_tabId: number, msg: { type?: string }, ...rest: unknown[]) {
       const cb = rest.find((r) => typeof r === 'function') as ((r: unknown) => void) | undefined;
-      const reply = contentReply(msg);
+      const reply = popupTagParam === 'blocked' ? undefined : contentReply(msg);
       cb?.(reply);
       return Promise.resolve(reply);
     },

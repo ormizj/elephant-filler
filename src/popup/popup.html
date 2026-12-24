@@ -12,7 +12,9 @@
       <header>
         <img class="mark" src="/icons/icon-32.png" srcset="/icons/icon-32.png 1x, /icons/icon-128.png 2x" width="32" height="32" alt="" />
         <h1>Elephant Filler</h1>
-        <span id="site-status" class="chip">…</span>
+        <!-- What the extension is doing on this tab, and the `?` that explains the
+             word showing now (popup.ts) in the panel under the header. -->
+        <span id="status-tag" class="status-tag"><span id="site-status" class="chip">…</span></span>
         <!-- The extension's one on/off switch — the same act as the one on the
              card's header. Off, nothing is filled, learned or drawn on any page of
              this browser until it is turned back on (Fill below still fills the
@@ -22,6 +24,7 @@
           <span class="switch-track" aria-hidden="true"><i></i></span>
         </label>
       </header>
+      <div id="status-help" hidden></div>
 
       <p id="detail" class="detail">Checking this page…</p>
       <!-- Reset stays here and nowhere else: it empties every field the extension
@@ -35,6 +38,26 @@
            looking in entirely the wrong place. -->
       <a id="nudge" class="nudge" href="#" hidden></a>
 
+      <!-- Two rows, in fixed proportions, and every control in them is always
+           present. Where a thing is is half of knowing it exists.
+
+           Fill — the one thing this popup does to the whole page in front of you —
+           gets a row to itself; Queue and Options share the one below it. A running
+           queue's block comes after both, so the buttons never move for it. -->
+      <div class="actions">
+        <button id="primary" class="btn btn-primary" disabled>Fill</button>
+      </div>
+
+      <div class="links">
+        <!-- Short labels, and no arrow: these are button-shaped, and the reference's
+             secondary row is one-word verbs. As sentences they wrapped onto a second
+             line in a 360px popup and left the row ragged.
+             The arrow stays on `.nudge`, which is a prompt rather than a button. -->
+        <!-- Starts the waiting batch, and says so ("Start queue"); with nothing to
+             start, or a queue running, "Queue" is the way to the paste box. -->
+        <button id="open-queue" type="button">Queue</button>
+        <a id="open-options" href="#">Options</a>
+      </div>
       <!-- The queue, in one block — the card's queue block, drawn the same
            (`.cf-queue-block`, primitives.css): its state in words, how far through it
            is, what is open and waiting, and Stop queue, which works from any tab.
@@ -53,25 +76,6 @@
         </div>
       </div>
 
-      <!-- Two rows, in fixed proportions, and every control in them is always
-           present. Where a thing is is half of knowing it exists.
-
-           Fill — the one thing this popup does to the whole page in front of you —
-           gets a row to itself; Queue and Options share the one below it. -->
-      <div class="actions">
-        <button id="primary" class="btn btn-primary" disabled>Fill</button>
-      </div>
-
-      <div class="links">
-        <!-- Short labels, and no arrow: these are button-shaped, and the reference's
-             secondary row is one-word verbs. As sentences they wrapped onto a second
-             line in a 360px popup and left the row ragged.
-             The arrow stays on `.nudge`, which is a prompt rather than a button. -->
-        <!-- Starts the waiting batch, and says so ("Start queue"); with nothing to
-             start, or a queue running, "Queue" is the way to the paste box. -->
-        <button id="open-queue" type="button">Queue</button>
-        <a id="open-options" href="#">Options</a>
-      </div>
       <!-- Whether this browser is in step with the other — shown only once an
            account is connected or a sync has failed (popup.ts, from `syncBadge`). Opens the Sync tab. -->
       <a id="sync-line" class="cf-sync sync-line" href="#" hidden>

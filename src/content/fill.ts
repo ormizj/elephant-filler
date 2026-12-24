@@ -399,7 +399,7 @@ const HL_ATTR = 'data-cf-highlight';
  */
 function highlightColor(confidence: MatchConfidence): string {
   const p = currentPalette();
-  return confidence === 'high' ? p.ok : confidence === 'low' ? p.warn : p.err;
+  return confidence === 'high' ? p.accent : confidence === 'low' ? p.warn : p.err;
 }
 
 /**

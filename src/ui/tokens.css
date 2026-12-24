@@ -40,17 +40,18 @@
 
   /* Brand + status. A single clay accent; muted status colours paired with the
      soft `*-weak` tints the chips are built from. `--accent-fg` is what stays
-     legible on top of `--accent`. `--on-status` is what sits on a *filled*
+     legible on top of `--accent`. `--ok` — done, filled, synced, saved — IS the
+     accent, so every check is one clay mark. `--on-status` is what sits on a *filled*
      status colour (the icon inside a dot, text on the Applied button) — the one
      place white-on-colour is spelled, so no surface hardcodes `#fff`. */
   --accent: #c46a3f;
   --accent-fg: #ffffff;
   --accent-weak: #f6e7dd;
-  --on-status: #ffffff;
-  --ok: #3f9d6b;
+  --on-status: var(--accent-fg);
+  --ok: var(--accent);
   --warn: #c99a2e;
   --err: #c85a4e;
-  --ok-weak: #e4f2e8;
+  --ok-weak: var(--accent-weak);
   --warn-weak: #f7edd6;
   --err-weak: #f7e2df;
 
@@ -206,10 +207,8 @@
     --accent: #e08a54;
     --accent-fg: #2a1a10;
     --accent-weak: #3a2a1f;
-    --ok: #5fc48c;
     --warn: #e0b356;
     --err: #e07a6c;
-    --ok-weak: #22332a;
     --warn-weak: #352d1c;
     --err-weak: #3a2622;
 

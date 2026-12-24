@@ -11,52 +11,44 @@
  *
  * The keys mirror token names: `ink`/`onInk` are `--fg`/`--bg` (a name chip is a
  * deliberately inverted chip, exactly like the options toast), `neutral` is
- * `--border-strong`, `onStatus` is `--on-status`.
+ * `--border-strong`. There is no `ok`: a filled field is marked in the accent.
  */
 
 export interface Palette {
   accent: string;
-  ok: string;
   warn: string;
   err: string;
   ink: string;
   onInk: string;
   neutral: string;
-  onStatus: string;
 }
 
 export const LIGHT_PALETTE: Palette = {
   accent: '#c46a3f',
-  ok: '#3f9d6b',
   warn: '#c99a2e',
   err: '#c85a4e',
   ink: '#2c2a26',
   onInk: '#fffdfa',
   neutral: '#ded6c9',
-  onStatus: '#ffffff',
 };
 
 export const DARK_PALETTE: Palette = {
   accent: '#e08a54',
-  ok: '#5fc48c',
   warn: '#e0b356',
   err: '#e07a6c',
   ink: '#f3efe8',
   onInk: '#26231f',
   neutral: '#453f37',
-  onStatus: '#ffffff',
 };
 
 /** The token name each palette key mirrors — the parity test reads this. */
 export const PALETTE_TOKENS: Record<keyof Palette, string> = {
   accent: '--accent',
-  ok: '--ok',
   warn: '--warn',
   err: '--err',
   ink: '--fg',
   onInk: '--bg',
   neutral: '--border-strong',
-  onStatus: '--on-status',
 };
 
 /** The scheme the host page is rendering in — the marks follow the OS like every surface. */

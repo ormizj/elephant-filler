@@ -62,7 +62,7 @@ let frame = 0;
 let lastMove = 0;
 
 function statusColor(p: Palette, confidence: MatchConfidence): string {
-  return confidence === 'high' ? p.ok : confidence === 'low' ? p.warn : p.err;
+  return confidence === 'high' ? p.accent : confidence === 'low' ? p.warn : p.err;
 }
 
 /**
@@ -125,7 +125,7 @@ export function tagElement(el: HTMLElement, label: string, confidence: MatchConf
  * because it is not naming anything: the name has not changed, only whether the
  * value went in. Removing the chip there would take the name off the one field the
  * user has just acted on, and leaving it untouched would leave a yellow stripe on a
- * mark that has gone green — a chip disagreeing with the outline it belongs to. So
+ * mark that has gone clay — a chip disagreeing with the outline it belongs to. So
  * the stripe follows and the text stays.
  *
  * Nothing to re-colour is not a failure: a fill draws no chips at all.

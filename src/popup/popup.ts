@@ -5,12 +5,17 @@
 
 import { MSG, type SessionState, type StatusResponse, type SyncState } from '../shared/messages';
 import { syncBadge } from '../shared/syncBadge';
-import { ACTION_LABELS, QUEUE_CONTROL_ARIA, queueCountText, queueLeftText, queueStateText } from '../shared/labels';
+import {
+  ACTION_LABELS, POPUP_TAG_TEXT, QUEUE_CONTROL_ARIA, queueCountText, queueLeftText, queueStateText, type PopupTag,
+} from '../shared/labels';
+import { POPUP_TAG_HELP } from '../shared/help';
+import { helpButton, helpPanel } from '../ui/help';
 import { BUILD_ID, BUILD_LABEL } from '../shared/buildId';
 import { getProfile, getSettings, setFillingOn } from '../shared/storage';
 import { getCv } from '../shared/cvStore';
 
 const badge = document.getElementById('site-status')!;
+const tagHelp = document.getElementById('status-help')!;
 const detail = document.getElementById('detail')!;
 const primary = document.getElementById('primary') as HTMLButtonElement;
 const onSwitch = document.getElementById('on') as HTMLInputElement;
@@ -64,19 +69,39 @@ function sendBg<T = unknown>(type: string, extra: Record<string, unknown> = {}):
   });
 }
 
+/** The tag showing now: the first of these that holds. */
+function popupTag(): PopupTag {
+  if (!status) return 'blocked';
+  if (!on) return 'paused';
+  if (status.inQueue) return 'queue';
+  return status.hasRun && status.filledCount ? 'filled' : 'on';
+}
+
+const TAG_TONE: Partial<Record<PopupTag, string>> = { queue: 'accent', filled: 'ok' };
+
+const tagHelpBtn = helpButton('', false, (open) => { tagHelp.hidden = !open; });
+tagHelpBtn.setAttribute('aria-controls', tagHelp.id);
+document.getElementById('status-tag')!.append(tagHelpBtn);
+
+/** The tag, and what its `?` says: the word showing now, also when it changes while open. */
+function renderTag(): void {
+  const tag = popupTag();
+  badge.textContent = POPUP_TAG_TEXT[tag];
+  badge.className = `chip ${TAG_TONE[tag] ?? ''}`.trimEnd();
+  tagHelpBtn.setAttribute('aria-label', `What is “${POPUP_TAG_TEXT[tag]}”?`);
+  tagHelp.replaceChildren(helpPanel(POPUP_TAG_HELP[tag]));
+}
+
 function renderNoContentScript(): void {
-  badge.textContent = 'n/a';
-  badge.className = 'chip';
   detail.textContent = 'This page can’t be filled (e.g. a browser page). Open a job posting.';
   primary.disabled = true;
 }
 
 function render(): void {
   renderSession();
+  renderTag();
   if (!status) return renderNoContentScript();
-  const { filledCount, fresh, hasRun, inQueue } = status;
-  badge.textContent = !on ? 'paused' : inQueue ? 'queue' : hasRun && filledCount ? 'filled' : 'ready';
-  badge.className = !on ? 'chip' : inQueue ? 'chip accent' : hasRun && filledCount ? 'chip ok' : 'chip';
+  const { filledCount, fresh, hasRun } = status;
   if (!on && !(hasRun && filledCount)) {
     detail.textContent = 'Paused on this browser — nothing is filled or learned. Fill still fills this page, once.';
   } else if (!hasRun) {

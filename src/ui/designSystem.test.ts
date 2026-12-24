@@ -446,6 +446,16 @@ describe('design system — the Options page keeps one rhythm', () => {
     }
   });
 
+  it('every form in options.html is a card that holds its button', () => {
+    const doc = new DOMParser().parseFromString(optionsHtml, 'text/html');
+    const cards = [...doc.querySelectorAll('form, .form-card')];
+    expect(cards.length).toBeGreaterThan(5);
+    for (const card of cards) {
+      expect(card.classList.contains('form-card'), `#${card.id} is a .form-card`).toBe(true);
+      expect(card.querySelector('button'), `#${card.id} holds its button`).not.toBeNull();
+    }
+  });
+
   it('every control in options.html has a name a reader can see or hear', () => {
     const doc = new DOMParser().parseFromString(optionsHtml, 'text/html');
     const unnamed: string[] = [];
@@ -460,5 +470,13 @@ describe('design system — the Options page keeps one rhythm', () => {
       if (!named) unnamed.push(el.id || el.outerHTML.slice(0, 60));
     }
     expect(unnamed).toEqual([]);
+  });
+});
+
+describe('design system — the × in a search box', () => {
+  it('is drawn once, for every search box, in the page\'s own ink', () => {
+    expect(primitivesCss).toMatch(/\ninput\[type='search'\]::-webkit-search-cancel-button \{[^}]*appearance: none;[^}]*var\(--icon-x\)/);
+    const elsewhere = CSS.filter(([path, text]) => path !== 'ui/primitives.css' && text.includes('search-cancel-button'));
+    expect(elsewhere.map(([path]) => path)).toEqual([]);
   });
 });

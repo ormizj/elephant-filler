@@ -109,7 +109,7 @@ h3 {
 }
 /* A block of a section that opens with a subgroup heading stands off like the
    heading itself would (the Profile form, the OAuth client). */
-:is([role='tabpanel'] > section, .stack) > .stack:has(> h3:first-child) {
+:is([role='tabpanel'] > section, .stack) > .stack:not(.form-card):has(> h3:first-child) {
   margin-top: calc(var(--gap-group) - var(--gap-field));
 }
 /* Nothing to say, nothing to list, nothing more to show: no gap either. */
@@ -118,6 +118,17 @@ h3 {
 .learned:empty,
 .more-row:not(:has(> :not([hidden]))) {
   display: none;
+}
+
+/* A form: fields and the button that acts on them, on one paper card, so the two
+   read as one thing — loose on the panel, a button stood as near the search box
+   under it as the fields it adds. The Start queue panel, both Add forms, the
+   profile, each document and the OAuth client. Its controls are insets (below). */
+.form-card {
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg);
 }
 
 /* A field: its label, its control, and a hint under it. Usually a `<label>` —
@@ -502,8 +513,12 @@ select {
 .setrow input,
 .setrow select,
 .setrow textarea,
-.session-panel input,
-.session-panel select,
+.form-card input,
+.form-card select,
+.form-card textarea,
+.custom-card input,
+.custom-card select,
+.custom-card textarea,
 .urls li input,
 .urls li select {
   background-color: var(--surface);
@@ -600,7 +615,7 @@ button {
  * And the `?` (`.cf-help-btn`): a glyph, whose hover is the glyph's colour —
  * left out of this list, it grew a grey disc under the pointer.
  */
-button:not(.btn-primary, .btn-ghost, .btn-danger, .tab, .filter, .seg-btn, .also-head, .nav-row, .chip, .chipedit-x, .sim-handle, .sim-grip, .cf-help-btn):hover,
+button:not(.btn-primary, .btn-ghost, .btn-danger, .tab, .filter, .seg-btn, .fold-head, .nav-row, .chip, .chipedit-x, .sim-handle, .sim-grip, .cf-help-btn):hover,
 .btn:not(.btn-primary, .btn-ghost, .btn-danger):hover {
   /* Half a step off the paper, not a full one: a hover that lands exactly on the
      recessed body's own tone makes the button look like a hole in it. */
@@ -621,7 +636,7 @@ button:disabled {
 }
 /* Same exclusions as the hover rule above: a tab, a filter and a chip are not
    this shape of button and must not be repainted as one. */
-button:not(.btn-ghost, .tab, .filter, .seg-btn, .also-head, .chip, .sim-handle, .sim-grip, .cf-help-btn):disabled {
+button:not(.btn-ghost, .tab, .filter, .seg-btn, .fold-head, .chip, .sim-handle, .sim-grip, .cf-help-btn):disabled {
   background: var(--surface);
   border-color: var(--border);
   color: var(--muted-2);
@@ -856,14 +871,7 @@ p.status.err:not(:empty) {
 }
 
 /* Session control block: what Start would run, the two choices it takes (which
-   batch, how many tabs at once) side by side, and Start under them. A paper card,
-   laid out like a section: a stack on its left edge. */
-.session-panel {
-  padding: var(--space-5);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--bg);
-}
+   batch, how many tabs at once) side by side, and Start under them: a `.form-card`. */
 .session-panel .lead {
   display: flex;
   flex-direction: column;
@@ -1047,6 +1055,10 @@ body[data-bar-stuck] .action-bar {
   .action-bar-act > button {
     flex: 0 0 auto;
   }
+  /* A bar with no choice to make: its one button fills the row. */
+  .action-bar-act > button:only-child {
+    flex: 1 1 auto;
+  }
   .action-bar-confirm button {
     flex: 1 0 auto;
   }
@@ -1067,6 +1079,33 @@ body[data-bar-stuck] .action-bar {
 }
 .acted-list > .urls li + li {
   border-top: 1px solid var(--border);
+}
+
+/* The answer lists under their own bar: the same one sheet, a card a row of it. With
+   nothing left to list (a removal's Undo standing alone) the bar is a whole card. */
+.action-bar:has(+ :empty) {
+  border-radius: var(--radius-card);
+}
+.acted-list > .custom-list,
+.acted-list > .learned > .learned-group {
+  gap: 0;
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  background: var(--bg);
+}
+.acted-list > .custom-list > .custom-card {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+.acted-list > .custom-list > .custom-card + .custom-card {
+  border-top: 1px solid var(--border);
+}
+.action-bar-count {
+  flex: 1 1 auto;
+  font-size: var(--text-md);
+  font-weight: 600;
 }
 input.row-tick {
   flex: 0 0 auto;
@@ -2085,9 +2124,8 @@ input.row-tick {
 
 /* ---------------- Your answers ---------------- */
 
-/* An answer is a card on the recessed body: its head is a list row — the name,
-   then its kind and a quiet Remove trailing — and under it two fields, its answer
-   and the questions it fills, laid out like any other field on the page. */
+/* One card for Your answers and Also asked as: a head and, open, what it holds —
+   an answer's fields, or a detail's other questions. One object, close. */
 .custom-list {
   display: flex;
   flex-direction: column;
@@ -2097,52 +2135,16 @@ input.row-tick {
 .custom-card {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-field);
+  gap: var(--gap-item);
   padding: var(--space-5);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
 }
-/* An Also asked as card is a head and, open, its questions: one object, close. */
-.custom-card.also-card {
-  gap: var(--gap-item);
-}
-
-.custom-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.custom-head .custom-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-weight: 600;
-}
-.custom-head .custom-kind {
-  flex: none;
-  width: auto;
-}
-.custom-head .custom-remove {
-  flex: none;
-}
 
 .custom-value {
   width: 100%;
 }
-
-/* On a phone the name takes its own line; kind and Remove share the next. */
-@media (max-width: 640px) {
-  .custom-head {
-    flex-wrap: wrap;
-  }
-  .custom-head .custom-name {
-    flex: 1 0 100%;
-  }
-  .custom-head .custom-kind {
-    flex: 1 1 auto;
-  }
-}
-
 
 /* ---------------- Wordings (chips you can add and remove) ---------------- */
 
@@ -2155,12 +2157,13 @@ input.row-tick {
   min-height: var(--tap);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--bg);
+  background: var(--surface);
 }
 .chipedit:focus-within {
   box-shadow: var(--ring);
 }
 .chipedit-chip {
+  background: var(--bg);
   display: inline-flex;
   align-items: center;
   gap: var(--space-0);
@@ -2220,15 +2223,13 @@ input.chipedit-input:focus {
   margin-left: var(--space-1);
 }
 
-/* ---------------- Also asked as ---------------- */
+/* ---------------- The folding card's head ---------------- */
 
-/* The Questions tab's first section: a card for each detail that fills other
-   questions — folded to its name, the value it fills them with and how many; open,
-   the questions themselves — then one row to add a wording to any detail. */
+/* Folded to its name, its value and how many questions it fills. */
 /* The card's head is its one control — folded, it is the whole card. Not a
    secondary button: it keeps the card's paper and only says it is pressable by
    its caret and a half-step hover. */
-.also-head {
+.fold-head {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -2244,25 +2245,25 @@ input.chipedit-input:focus {
   font: inherit;
   cursor: pointer;
 }
-.also-head:hover b {
+.fold-head:hover b {
   color: var(--accent);
 }
 /* On a phone the value takes the second line, so the name, the count and the caret
    share the first and the caret stays at the end whatever the detail is called. */
 @media (max-width: 640px) {
-  .also-head .also-value {
+  .fold-head .fold-value {
     order: 3;
     flex-basis: 100%;
   }
 }
-.also-count {
+.fold-count {
   margin-left: auto;
   color: var(--muted);
   font-size: var(--text-sm);
   white-space: nowrap;
 }
 /* The page's one disclosure chevron (`.reference > summary`), not a second one. */
-.also-caret {
+.fold-caret {
   flex: none;
   width: 16px;
   height: 16px;
@@ -2271,26 +2272,31 @@ input.chipedit-input:focus {
   mask: var(--icon-chevron) center / contain no-repeat;
   transition: transform 120ms ease;
 }
-.also-head[aria-expanded='true'] .also-caret {
+.fold-head[aria-expanded='true'] .fold-caret {
   transform: rotate(180deg);
 }
 @media (prefers-reduced-motion: reduce) {
-  .also-caret {
+  .fold-caret {
     transition: none;
   }
 }
 .chipedit[hidden] {
   display: none;
 }
-.also-value {
+/* One line of it, so a long answer folds to the same height as a short one: the
+   whole of it is in the card. */
+.fold-value {
+  flex: 1 1 8rem;
   min-width: 0;
+  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-sm);
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-/* Which detail a new wording is for: a short list beside the wording it takes. */
-.add-wording > select {
-  flex: 0 1 12rem;
+.fold-head > b {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* ---------------- Won't fill ---------------- */

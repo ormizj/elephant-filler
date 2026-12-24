@@ -1174,7 +1174,11 @@ select:not([multiple]) {
  * two-line title at the far edge of its block, which is where a flex row put it.
  * One rule for headings, hints, labels and the card's banner alike.
  *
- * `middle` centres the button on the words' line. The negative block margins
+ * `middle` centres the button on the lowercase letters, which beside a heading's
+ * capitals looked a pixel and a half low: `top` lifts it to the middle of the
+ * capitals, in the words' own font (`font: inherit`), whatever their size. The
+ * space before it is measured to the glyph, not to the target round it, or the
+ * 44px target on touch stood the `?` 19px off its word. The negative block margins
  * take the button's height out of the line box (down to 12px, whatever the
  * target): a 28px or 44px button would otherwise make its line taller than the
  * text's other lines and push the words off the middle of a control beside them.
@@ -1184,12 +1188,17 @@ select:not([multiple]) {
 }
 .cf-help-tail > .cf-help-btn {
   display: inline-flex;
+  position: relative;
+  top: calc((1ex - 1cap) / 2);
+  font: inherit;
   vertical-align: middle;
-  margin-left: var(--space-2);
+  /* 7px to the 18px glyph centred in the 28px button. */
+  margin-left: calc(7px - (28px - 18px) / 2);
   margin-block: -8px;
 }
 @media (pointer: coarse) {
   .cf-help-tail > .cf-help-btn {
+    margin-left: calc(7px - (var(--tap) - 18px) / 2);
     margin-block: calc((12px - var(--tap)) / 2);
   }
 }
@@ -1469,15 +1478,34 @@ select:not([multiple]) {
   mask: var(--icon-search) center / contain no-repeat;
   pointer-events: none;
 }
-/* Chrome's own clear button is blue whatever the page: drawn in the muted ink. */
-.cf-search::-webkit-search-cancel-button {
+/* The × that empties a search box, on every surface: Chrome's own is blue whatever
+   the page, so it is drawn in the muted ink. Bigger to press on a finger, same mark —
+   and there whenever there is text, where Chrome waits for a hover no phone has. */
+input[type='search']::-webkit-search-cancel-button {
   -webkit-appearance: none;
   appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  margin: 0 0 0 var(--space-2);
+  opacity: 1;
+  pointer-events: auto;
   background: var(--muted);
-  -webkit-mask: var(--icon-x) center / contain no-repeat;
-  mask: var(--icon-x) center / contain no-repeat;
+  -webkit-mask: var(--icon-x) center / 16px no-repeat;
+  mask: var(--icon-x) center / 16px no-repeat;
+  cursor: pointer;
+}
+input[type='search']::-webkit-search-cancel-button:hover {
+  background: var(--fg);
+}
+@media (pointer: coarse) {
+  input[type='search']::-webkit-search-cancel-button {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
+  }
 }
 .cf-search::placeholder {
   color: var(--muted-2);

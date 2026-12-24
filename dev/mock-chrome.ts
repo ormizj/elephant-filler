@@ -52,7 +52,8 @@ const FRESH = new URLSearchParams(location.search).get('state') === 'fresh';
  * aside. The lists past one page — Show more, the search box, the folded cards —
  * exist only there.
  */
-const LONG = ['questions-long', 'answers-long'].includes(new URLSearchParams(location.search).get('state') ?? '');
+const LONG = ['questions-long', 'answers-long', 'answers-found', 'answers-remove-confirm', 'answers-removed',
+  'also-found', 'wont-fill-found'].includes(new URLSearchParams(location.search).get('state') ?? '');
 /**
  * States that act on the store as they load — `postings-removed` presses Remove —
  * start from the full seed every time, or the second load would find the
@@ -65,7 +66,7 @@ const STATE = new URLSearchParams(location.search).get('state') ?? '';
  * every load, since `postings-result` acts on the store.
  */
 const MANY_WAITING = ['postings-confirm', 'postings-result'].includes(STATE);
-const RESEED = STATE === 'postings-removed' || MANY_WAITING;
+const RESEED = STATE === 'postings-removed' || STATE === 'answers-removed' || MANY_WAITING;
 
 /** Seed realistic data on first run so the UI isn't empty. */
 function seedIfEmpty(): void {

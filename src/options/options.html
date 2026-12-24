@@ -70,7 +70,7 @@
 
           <!-- What Start would run, the two choices it takes side by side, and
                Start under them: laid out like a section, on its left edge. -->
-          <div id="session-panel" class="session-panel stack">
+          <div id="session-panel" class="session-panel form-card stack">
             <div class="lead">
               <b id="session-lead">Not running</b>
               <small id="session-sub"></small>
@@ -101,25 +101,27 @@
         <section id="import-section">
           <h2>Add to the queue</h2>
           <p class="hint">Paste a messy blob of text — every link in it is picked out, tidied and added once.</p>
-          <!-- The section's one text box: its heading is its label. -->
-          <textarea id="urls-paste" rows="5" placeholder="Paste anything containing links…" aria-label="Links to add to the queue"></textarea>
-          <!-- Which batch the next links join: New batch after a queue start, then the
-               batch that add began; another picked here sticks until the next start. -->
-          <div class="field">
-            <label class="field-label" id="add-target-label" for="add-target">Add to</label>
-            <select id="add-target"></select>
-          </div>
-          <div class="actions">
-            <button id="add-urls">Add to queue</button>
-            <span id="extract-status" class="status" role="status" aria-live="polite"></span>
-            <!-- What one press added, with the way back. Not the status line: this
-                 one stays for ADD_RESULT_MS (options.ts), longer than a status, and
-                 holds while the pointer or focus is on it, so the Undo cannot go from
-                 under the user. The next add, or typing in the box, takes it down. -->
-            <span id="add-result" class="add-result" hidden>
-              <span id="add-result-text" role="status" aria-live="polite"></span>
-              <button id="add-undo-inline" class="btn-ghost">Undo</button>
-            </span>
+          <div class="form-card stack">
+            <!-- The section's one text box: its heading is its label. -->
+            <textarea id="urls-paste" rows="5" placeholder="Paste anything containing links…" aria-label="Links to add to the queue"></textarea>
+            <!-- Which batch the next links join: New batch after a queue start, then the
+                 batch that add began; another picked here sticks until the next start. -->
+            <div class="field">
+              <label class="field-label" id="add-target-label" for="add-target">Add to</label>
+              <select id="add-target"></select>
+            </div>
+            <div class="actions">
+              <button id="add-urls">Add to queue</button>
+              <span id="extract-status" class="status" role="status" aria-live="polite"></span>
+              <!-- What one press added, with the way back. Not the status line: this
+                   one stays for ADD_RESULT_MS (options.ts), longer than a status, and
+                   holds while the pointer or focus is on it, so the Undo cannot go from
+                   under the user. The next add, or typing in the box, takes it down. -->
+              <span id="add-result" class="add-result" hidden>
+                <span id="add-result-text" role="status" aria-live="polite"></span>
+                <button id="add-undo-inline" class="btn-ghost">Undo</button>
+              </span>
+            </div>
           </div>
         </section>
 
@@ -220,7 +222,7 @@
           <!-- One form, one Save: the names and the numbers sit under headings of
                their own — the names come in two scripts, the numbers split into parts —
                but they are details like the rest. -->
-          <div id="profile-form" class="stack">
+          <div id="profile-form" class="form-card stack">
             <h3 id="name-heading">Name</h3>
             <p id="name-hint" class="hint"></p>
             <div id="name-fields" class="field-grid"></div>
@@ -228,12 +230,12 @@
             <div id="profile-fields" class="field-grid"></div>
             <h3 id="phone-heading">Phone number</h3>
             <div id="phone-fields" class="field-grid"></div>
+            <div id="profile-savebar" class="savebar" hidden>
+              <button id="save-profile" class="btn-primary">Save profile</button>
+              <span class="label">Unsaved changes</span>
+            </div>
+            <p id="profile-status" class="status" role="status" aria-live="polite"></p>
           </div>
-          <div id="profile-savebar" class="savebar" hidden>
-            <button id="save-profile" class="btn-primary">Save profile</button>
-            <span class="label">Unsaved changes</span>
-          </div>
-          <p id="profile-status" class="status" role="status" aria-live="polite"></p>
           <!-- The way across to the other tab: a navigation row — where it goes, what
                is there, and a chevron — the whole row one press. Not a button: it does
                nothing here, it takes you somewhere. -->
@@ -254,7 +256,7 @@
         <section id="cv-section" hidden>
           <h2>CV / Résumé</h2>
           <p class="hint">Stored on-device (chrome.storage.local). Attached to file inputs during fill.</p>
-          <div class="doc">
+          <div class="doc form-card">
             <p id="cv-current" class="doc-current" role="status" aria-live="polite"></p>
             <div class="actions">
               <input type="file" id="cv-input" class="file-input" aria-label="Choose a CV file" />
@@ -274,17 +276,19 @@
         <section id="cover-section" hidden>
           <h2>Cover letter</h2>
           <p class="hint"></p>
-          <label class="field" for="cover-text">
-            <span class="field-label">Text — for a site with a box to type into</span>
-            <textarea id="cover-text" rows="5"></textarea>
-          </label>
-          <div class="savebar" id="cover-savebar" hidden>
-            <button id="save-cover" class="btn-primary">Save cover letter</button>
-            <span class="label">Unsaved changes</span>
+          <div class="form-card stack">
+            <label class="field" for="cover-text">
+              <span class="field-label">Text — for a site with a box to type into</span>
+              <textarea id="cover-text" rows="5"></textarea>
+            </label>
+            <div class="savebar" id="cover-savebar" hidden>
+              <button id="save-cover" class="btn-primary">Save cover letter</button>
+              <span class="label">Unsaved changes</span>
+            </div>
           </div>
           <!-- Deliberately not a `<label>` round the row: a press on Remove would
                also open the file picker. -->
-          <div class="field doc">
+          <div class="field doc form-card">
             <span class="field-label" id="cover-file-label">File — for a site that asks for an upload</span>
             <p id="cover-current" class="doc-current" role="status" aria-live="polite"></p>
             <div class="actions">
@@ -303,15 +307,30 @@
         <section id="custom-section" hidden>
           <h2 id="custom-heading">Your answers</h2>
           <p class="hint">Answers to the questions your details do not cover — the ones it remembered from your answers on forms, and any you add. These save as you change them.</p>
+          <!-- The same form as Also asked as has: nothing is stored until Add. The Answer
+               box is drawn by options.ts, shaped by the kind. -->
+          <form id="answer-form" class="form-card stack" autocomplete="off" novalidate>
+            <h3>Add an answer</h3>
+            <div class="field-grid pair">
+              <label class="field"><span class="field-label">Question</span>
+                <input type="text" id="answer-question" placeholder="e.g. Years of experience" /></label>
+              <label class="field"><span class="field-label">Kind</span>
+                <select id="answer-kind"></select></label>
+              <label class="field wide" id="answer-value"><span class="field-label">Answer</span></label>
+            </div>
+            <div class="actions">
+              <button type="submit" id="answer-add" class="btn-primary">Add answer</button>
+              <span id="custom-status" class="status" role="status" aria-live="polite"></span>
+            </div>
+          </form>
           <input type="search" id="custom-search" class="search list-search" placeholder="Find an answer…" aria-label="Find an answer" hidden />
-          <div id="custom-fields" class="custom-list"></div>
-          <p id="custom-empty" class="hint empty-note">No answers yet. Answer a question on a form and it is remembered here — or add one yourself.</p>
+          <div id="custom-acted" class="acted-list" hidden>
+            <div id="custom-bar" class="action-bar" role="group" aria-label="Remove the answers shown"></div>
+            <div id="custom-fields" class="custom-list"></div>
+          </div>
+          <p id="custom-empty" class="hint empty-note">No answers yet. Answer a question on a form and it is remembered here — or add one above.</p>
           <p id="custom-nomatch" class="hint empty-note" hidden>No answer matches.</p>
           <div class="more-row"><button id="custom-more" hidden>Show more</button></div>
-          <div class="actions">
-            <button id="custom-add" class="btn">+ Add an answer</button>
-            <span id="custom-status" class="status" role="status" aria-live="polite"></span>
-          </div>
         </section>
 
       </div>
@@ -333,22 +352,27 @@
           </div>
           <h2 id="also-heading">Also asked as</h2>
           <p class="hint">Other questions your details fill — the ones it remembered from your answers, and wordings you add. Remove one and that question is left for you again.</p>
+          <form id="wording-form" class="form-card stack" autocomplete="off" novalidate>
+            <h3>Add a wording</h3>
+            <div class="field-grid pair">
+              <label class="field"><span class="field-label">Detail</span>
+                <select id="wording-field"></select></label>
+              <label class="field"><span class="field-label">Wording</span>
+                <input type="text" id="wording-text" placeholder="e.g. Christian name" /></label>
+            </div>
+            <div class="actions">
+              <button type="submit" id="wording-add" class="btn-primary">Add wording</button>
+              <span id="wordings-status" class="status" role="status" aria-live="polite"></span>
+            </div>
+          </form>
           <input type="search" id="also-search" class="search list-search" placeholder="Find a question or a detail…" aria-label="Find a question or a detail" hidden />
-          <div id="also-list" class="custom-list"></div>
-          <p id="also-empty" class="hint empty-note">Nothing yet. Answer a question with one of your details and it is remembered here — or add a wording below.</p>
+          <div id="also-acted" class="acted-list" hidden>
+            <div id="also-bar" class="action-bar" role="group" aria-label="Remove the questions shown"></div>
+            <div id="also-list" class="custom-list"></div>
+          </div>
+          <p id="also-empty" class="hint empty-note">Nothing yet. Answer a question with one of your details and it is remembered here — or add a wording above.</p>
           <p id="also-nomatch" class="hint empty-note" hidden>No question matches.</p>
           <div class="more-row"><button id="also-more" hidden>Show more</button></div>
-          <!-- One value and the button that completes it — a compound control, the
-               one kind of row where a button sits inline. -->
-          <div class="field">
-            <label class="field-label" for="wording-text">Add a wording</label>
-            <div class="compound add-wording">
-              <select id="wording-field" aria-label="Which detail the wording is for"></select>
-              <input type="text" id="wording-text" placeholder="e.g. Christian name" aria-label="The wording a site uses" />
-              <button id="wording-add" type="button">Add</button>
-            </div>
-          </div>
-          <p id="wordings-status" class="status" role="status" aria-live="polite"></p>
           <button type="button" class="nav-row" data-tab="profile" data-at="custom-section">
             <span class="nav-row-text">
               <span class="nav-row-title">Your answers</span>
@@ -364,7 +388,10 @@
           <h2 id="wontfill-heading">Won’t fill</h2>
           <p class="hint">Questions it leaves to you — a box you emptied after it filled it, or something you undid. Fill again and it answers that question as before.</p>
           <input type="search" id="wontfill-search" class="search list-search" placeholder="Find a question…" aria-label="Find a question set aside" hidden />
-          <div id="wontfill-list" class="learned"></div>
+          <div id="wontfill-acted" class="acted-list" hidden>
+            <div id="wontfill-bar" class="action-bar" role="group" aria-label="Fill the questions shown again"></div>
+            <div id="wontfill-list" class="learned"></div>
+          </div>
           <p id="wontfill-empty" class="hint empty-note">Nothing set aside.</p>
           <p id="wontfill-nomatch" class="hint empty-note" hidden>No question matches.</p>
           <div class="more-row"><button id="wontfill-more" hidden>Show more</button></div>
@@ -561,34 +588,36 @@
             <div class="actions">
               <button id="sync-guide-open" class="btn">Open the setup guide ›</button>
             </div>
-            <!-- Plain fields, as on the Profile tab: a field is never a card. -->
-            <div class="field-grid pair">
-              <label class="field">
-                <span class="field-label">Client ID</span>
-                <input type="text" id="sync-client-id" spellcheck="false"
-                       placeholder="…apps.googleusercontent.com" />
-              </label>
-              <label class="field">
-                <span class="field-label">Client secret</span>
-                <input type="password" id="sync-client-secret" spellcheck="false"
-                       placeholder="GOCSPX-…" />
-              </label>
-              <!-- The one value that has to travel the other way: Google will not
-                   accept the sign-in unless this exact string is on the client, and
-                   it is derived from this browser's extension ID, so it cannot be
-                   written down anywhere ahead of time. The whole row, with its Copy
-                   beside it: one 55-character string with nothing to wrap on. -->
-              <div class="field wide">
-                <label class="field-label" for="sync-redirect-uri">Redirect URI — add this to the client in Google Cloud</label>
-                <div class="compound">
-                  <input type="text" id="sync-redirect-uri" readonly />
-                  <button id="sync-redirect-copy" class="btn">Copy</button>
+            <div class="form-card stack">
+              <!-- One form, one card: the client and the Save that keeps it. -->
+              <div class="field-grid pair">
+                <label class="field">
+                  <span class="field-label">Client ID</span>
+                  <input type="text" id="sync-client-id" spellcheck="false"
+                         placeholder="…apps.googleusercontent.com" />
+                </label>
+                <label class="field">
+                  <span class="field-label">Client secret</span>
+                  <input type="password" id="sync-client-secret" spellcheck="false"
+                         placeholder="GOCSPX-…" />
+                </label>
+                <!-- The one value that has to travel the other way: Google will not
+                     accept the sign-in unless this exact string is on the client, and
+                     it is derived from this browser's extension ID, so it cannot be
+                     written down anywhere ahead of time. The whole row, with its Copy
+                     beside it: one 55-character string with nothing to wrap on. -->
+                <div class="field wide">
+                  <label class="field-label" for="sync-redirect-uri">Redirect URI — add this to the client in Google Cloud</label>
+                  <div class="compound">
+                    <input type="text" id="sync-redirect-uri" readonly />
+                    <button id="sync-redirect-copy" class="btn">Copy</button>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div class="actions">
-              <button id="sync-client-save" class="btn">Save client</button>
-              <span id="sync-client-status" class="status" role="status" aria-live="polite"></span>
+              <div class="actions">
+                <button id="sync-client-save" class="btn">Save client</button>
+                <span id="sync-client-status" class="status" role="status" aria-live="polite"></span>
+              </div>
             </div>
           </div>
 

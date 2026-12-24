@@ -69,6 +69,12 @@ async function bootPage(name: 'popup' | 'options'): Promise<void> {
     // Your answers: the ones the user made and the ones remembered from forms.
     answers: 'profile&at=custom-section',
     'custom-fields': 'profile&at=custom-section',
+    // Its add form: filled in with a long answer, pressed with a part missing, and
+    // pressed for a question that has an answer (its card opens). One card open.
+    'answers-add': 'profile&at=custom-section',
+    'answers-add-missing': 'profile&at=custom-section',
+    'answers-add-twice': 'profile&at=custom-section',
+    'answers-open': 'profile&at=custom-section',
     // The Questions tab: the other questions the built-in details fill, folded.
     questions: 'questions',
     'also-asked': 'questions&at=also-section',
@@ -79,6 +85,13 @@ async function bootPage(name: 'popup' | 'options'): Promise<void> {
     // one page — ten shown, Show more, the search box.
     'questions-long': 'questions',
     'answers-long': 'profile&at=custom-section',
+    // The same lists under a search: the bar's count and button follow it; then its
+    // question, and the line with the Undo.
+    'answers-found': 'profile&at=custom-section',
+    'answers-remove-confirm': 'profile&at=custom-section',
+    'answers-removed': 'profile&at=custom-section',
+    'also-found': 'questions&at=also-section',
+    'wont-fill-found': 'questions&at=wontfill-section',
     // The two stored documents: the seeded cover letter with Preview · Download, no CV.
     documents: 'profile&at=cv-section',
     // The Postings view: All · New · Done · Stale chips, the Stale tile, Remove
@@ -127,6 +140,63 @@ async function bootPage(name: 'popup' | 'options'): Promise<void> {
       if (!document.body.dataset.ready) return;
       obs.disconnect();
       void add();
+    }).observe(document.body, { attributes: true, attributeFilter: ['data-ready'] });
+  }
+
+  // Your answers' add form as a user leaves it, and one card open.
+  if (state.startsWith('answers-add') || state === 'answers-open') {
+    const act = () => {
+      if (state === 'answers-open') {
+        document.querySelector<HTMLElement>('.custom-card.is-learned .fold-head')?.click();
+        return;
+      }
+      const question = document.getElementById('answer-question') as HTMLInputElement;
+      question.value = state === 'answers-add-twice' ? 'Notice period' : 'Why do you want to work here?';
+      if (state === 'answers-add') {
+        const kind = document.getElementById('answer-kind') as HTMLSelectElement;
+        kind.value = 'longText';
+        kind.dispatchEvent(new Event('change', { bubbles: true }));
+        document.querySelector<HTMLTextAreaElement>('#answer-value textarea')!.value
+          = 'I have used the product for years, and the team writes about its work in the open.';
+        return;
+      }
+      document.getElementById('answer-add')?.click();
+    };
+    if (document.body.dataset.ready) act();
+    else new MutationObserver((_, obs) => {
+      if (!document.body.dataset.ready) return;
+      obs.disconnect();
+      act();
+    }).observe(document.body, { attributes: true, attributeFilter: ['data-ready'] });
+  }
+
+  // The three answer lists under a search, and their bar's one button pressed.
+  const SEARCHED: Record<string, [list: string, query: string]> = {
+    'answers-found': ['custom', 'years'],
+    'answers-remove-confirm': ['custom', 'years'],
+    'answers-removed': ['custom', 'years'],
+    'also-found': ['also', 'way 3'],
+    'wont-fill-found': ['wontfill', 'acme'],
+  };
+  if (SEARCHED[state]) {
+    const [list, query] = SEARCHED[state];
+    const pause = () => new Promise((r) => setTimeout(r, 150));
+    const act = async () => {
+      const box = document.getElementById(`${list}-search`) as HTMLInputElement;
+      box.value = query;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      box.focus();
+      await pause();
+      if (state.endsWith('-found')) return;
+      document.getElementById(`${list}-go`)?.click();
+      await pause();
+      if (state === 'answers-removed') document.getElementById(`${list}-really`)?.click();
+    };
+    if (document.body.dataset.ready) void act();
+    else new MutationObserver((_, obs) => {
+      if (!document.body.dataset.ready) return;
+      obs.disconnect();
+      void act();
     }).observe(document.body, { attributes: true, attributeFilter: ['data-ready'] });
   }
 

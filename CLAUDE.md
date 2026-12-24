@@ -68,9 +68,14 @@ store.
   and `long` (no picks yet: the search and its hint alone). Reachable on a real page only by clicking into a box.
 - **`page=options`** takes `&state=profile|answers|questions|also-asked|wont-fill`
   (the Profile and Questions tabs' sections, via the same `#tab&at=` deep links the
-  extension uses), `answers-long` and `questions-long` (a seed of their own,
+  extension uses), `answers-open` (one card open), `answers-add` (the add form filled in,
+  a long answer), `answers-add-missing` and `answers-add-twice` (pressed with no answer;
+  for a question that has one — its card opens), `answers-long` and `questions-long` (a seed of their own,
   `long-v2`: thirty answers, a dozen details each asked many ways, twenty set aside —
-  the lists past one page, with Show more, search and folded cards),
+  the lists past one page, with Show more, search and folded cards), on that seed
+  `answers-found`, `also-found` and `wont-fill-found` (each list searched, its bar
+  counting what was found), `answers-remove-confirm` and `answers-removed` (its
+  question, and the Undo line — hover it to keep it; re-seeded every load),
   `sync` (the Sync tab at its "What syncs" lists), `documents` (the seeded
   cover-letter file with Preview · Download beside an empty CV), `sync-guide`, `feedback`, `queue-added`
   (one press of "Add to queue" — the result line with its Undo; it goes after ten
@@ -448,19 +453,32 @@ place without writing; its tag reads **Remembered**.
 Lessons and custom fields **sync**, like the profile (see Syncing). Options splits
 them by what they are. **Profile** holds values: beside the details form, **"Your
 answers"** (`#custom-section`) — the user's own and the learned ones, newest first
-(`createdAt`), each with its answer and "Fills questions like" (wordings plus learned
-questions), a learned one marked. **Questions** holds which questions get filled:
+(`createdAt`), each open on its question, kind, answer and "Fills questions like"
+(wordings plus learned questions), a learned one saying so. **Questions** holds which questions get filled:
 **"Also asked as"** (`#also-section`) — a card for each built-in that fills other
-questions, **folded** to its name, value and question count (`openAlso` keeps the open
-ones across a redraw; a search opens what it matched), open showing its wordings,
-editable, and the questions remembered for it, quoted, each with ×; `lessonNote`
+questions, open showing its wordings, editable, and the questions remembered for it, quoted, each with ×; `lessonNote`
 writes "in “reference 1”", "on site.com only", "by position" beside a lesson tied to
-more than its words — and one "Add a wording" row for any detail; then **"Won't
-fill"** (`#wontfill-section`) — the `ignore` lessons, each with Fill again. All three
-lists grow by themselves, so each shows `PAGE_SIZE` at a time with Show more and a
-search box once it is longer than a page (`listViews`/`pageView` in `options.ts`,
-`shared/listSearch.ts` — every word, any order, diacritics ignored); the query and the
-count survive a redraw. The page redraws them when lessons or custom fields change
+more than its words; then **"Won't
+fill"** (`#wontfill-section`) — the `ignore` lessons, each with Fill again. **Your answers
+and Also asked as work one way** (December 24, 2026): the same card (`foldCard`),
+**folded** to its name, value and question count (`openCards` keeps the open ones across
+a redraw; a search opens what it matched), and the same add form above the list
+(`#answer-form`, `#wording-form`). Nothing is stored until Add — the button used to save
+an empty "New answer", which synced; a missing part is said and focused (`askFor`), what
+was added opens in the list (`showCard`), and a question that has an answer opens that
+one instead of a second (`answerFor`: two equal wordings tie, and a tie fills nothing).
+A card's edits say "Saved" in the list's bar, which stays in view. All three
+lists grow by themselves, so each shows `PAGE_SIZE` at a time with Show more, under a
+search box (there whenever the list has an entry) that reads names *and* values
+(`listViews`/`pageView` in `options.ts`, `shared/listSearch.ts` — every word, any order,
+diacritics ignored); the query and the count survive a redraw. On top of each list an
+**action bar** with one button (`createBulkBar`; `shared/answerLists.ts`, pure) takes
+**everything the search shows**, past the page included — Remove, or Fill again on Won't
+fill. It always asks, and has an Undo that puts back exactly what it took (what was
+learned again meanwhile wins). Also asked as is judged **a question at a time**, with its
+detail's name and value (`alsoHits`): "preferred" takes one question of Email's, "email"
+all of them, never the detail's value; a searched card shows only the questions that
+match, so an edit there goes through `applyChipEdit`. The page redraws them when lessons or custom fields change
 elsewhere, unless focus is inside one.
 
 ### Names in two scripts
@@ -984,19 +1002,26 @@ places, 0 to 24px between the same two things). The primitives sit at the top of
    `div.field` with a `label.field-label[for]` (or a span) when it holds a group. A
    control's text is `--text-base`, never the label's size. Every control has a
    visible label, except a search box and a section's one control its heading names
-   (both carry an `aria-label`). **A field is never a card**: cards are list items
+   (both carry an `aria-label`). **A field is never a card of its
+   own**: cards are forms (rule 4), list items
    and setting rows.
 3. **Fields side by side**: `.field-grid` (columns `auto-fill minmax(220px, 1fr)` —
    so grids line up under each other; `.wide` spans the row; `.pair` is two halves)
    or `.field-row` (wrapping; `.field.narrow` for a number, at a fixed width on the
    same edge).
-4. **Actions come after what they act on, on the left**: `.actions`, primary first,
+4. **A form is one card** (`.form-card`, December 24, 2026: loose on the panel, nothing
+   tied "Add answer" to its three boxes): the fields and the button that acts on them,
+   on paper, the controls insets in it — Start queue, Add to the queue, the two Add
+   forms, Your details (its savebar inside), each document, the OAuth client. Not the
+   Postings filters (they narrow the list), a search box, a setting row (no button), or
+   buttons with no fields. A form's heading that is the section's own stays above the card.
+   **Actions come after what they act on, on the left**: `.actions`, primary first,
    then secondaries, then the status line or result with its Undo. On a phone the
    buttons fill the row between them (never wrapping their labels) and the status
    takes its own line. Inline buttons only in a **compound control** (`.compound`:
-   one value and the button that completes it — a wording and Add, the redirect URI
-   and Copy). A **list** has its filters and search *above* it, "add one" after
-   it, per-item controls trailing; its bulk actions sit in an **action bar** joined to
+   one value and the button that completes it — the redirect URI and Copy). A **list**
+   has its "add one" form (`form.form-card.stack`: an h3, a `.field-grid.pair`, `.actions`), then
+   its filters and search, *above* it, per-item controls trailing; its bulk actions sit in an **action bar** joined to
    its top (`.action-bar`: a tick box, one choice, one button — tinted, so it stands
    apart from the filters, and never a row of buttons). A **bar** (`.confirm`,
    `.sync-problem`) is its message with an action row under it. The **savebar** is
@@ -1052,7 +1077,8 @@ nothing else** — a `**word**` ships as literal asterisks. Disclosure, never
 icon (`--icon-help`) placed **on the last word of the text it explains**, never
 pushed to an edge: every surface places it with `trailHelp`, which binds the
 button and that word in a `nowrap` `.cf-help-tail`, drawn inline and centred on
-the line (`vertical-align: middle`, negative block margins so the line box does
+the capitals (`vertical-align: middle` and a `top` in `ex`/`cap`, the glyph 7px off
+the word on every pointer, negative block margins so the line box does
 not grow). Never a flex row of text + `?` — a title that wrapped on a phone left the
 `?` at the block's far edge, between two lines. The E2E measures every `?` on
 every Options view at desktop and phone width. A settings row's title is rendered

@@ -26,8 +26,13 @@ import {
 // about the thing being configured.
 import { FillerModal, type ModalCallbacks, type ModalData } from '../content/modal/modal';
 import { FIELD_ORDER, FIELD_LABELS, LONG_TEXT_FIELDS } from '../shared/fieldKeys';
-import { fieldChoices, fieldLabel, fieldValue, isDerivedField, newCustomField } from '../shared/profileFields';
-import { dropField, forget, lessonsFor, targetField } from '../shared/lessons';
+import { fieldLabel, fieldValue, isDerivedField, newCustomField } from '../shared/profileFields';
+import { dropField, forget, lessonsFor } from '../shared/lessons';
+import {
+  alsoHits, answerFor, answerHits, applyChipEdit, lessonNote, lessonsWithout, profileWithout, questionCount, restoreLessons, restoreProfile,
+  takeFrom, takenCount, wontFillHits,
+  type AlsoHit, type AnswerList, type Taken,
+} from '../shared/answerLists';
 import { extractUrls } from '../shared/urlImport';
 import {
   ALL_JOB_STATUSES, addUrls, applyStatus, deleteUrls, finishedAt, jobUrlStats, jobView, lastAddedAt,
@@ -53,6 +58,7 @@ import {
   type PostingsConfirmContext, addedRangeText, addedText, batchAddText, batchName, batchOptionText, batchPickText,
   postingLine, postingsActionText, postingsGoText, postingsSummary,
   postingsConfirmButton, postingsConfirmText, postingsResultText, postingsUndoneText,
+  ADD_MISSING_TEXT, addedToListText, alreadyAnsweredText, LIST_CONFIRM_BUTTON, listConfirmText, listCountText, listGoText, listResultText, listUndoneText,
   phoneSplitLines,
 } from '../shared/labels';
 import { formatDay, formatDayTime, formatTime, relativeDay } from '../shared/timeText';
@@ -64,7 +70,7 @@ import {
 import { SYNCED_SETTINGS, SYNC_DOMAINS } from '../shared/syncUnits';
 import { getCv, getDoc, setDoc, clearDoc } from '../shared/cvStore';
 import { previewType } from '../shared/docPreview';
-import { foldText, matchesQuery, pageOf } from '../shared/listSearch';
+import { foldText, pageOf } from '../shared/listSearch';
 import { readSyncClient } from '../shared/syncConfig';
 import {
   CONCEPT_HELP, DEVICE_ONLY_TEXT, FEEDBACK_HELP, FEEDBACK_KINDS, LOCAL_SCOPE_TEXT, POSTINGS_HELP, SETTINGS_HELP, SYNC_SCOPE_TEXT,
@@ -89,10 +95,13 @@ const PAGE_SIZE = 10;
 
 function setStatus(el: HTMLElement, text: string, kind: 'ok' | 'err' | '' = ''): void {
   el.textContent = text;
-  el.className = `status ${kind}`.trim();
+  // Its other classes stay: a status line in an action bar is laid out by its own.
+  const tone = (k: string) => { el.classList.remove('ok', 'err'); if (k) el.classList.add(k); };
+  tone(kind);
   // Errors stay until the next action — they usually name something to fix.
   if (text && kind !== 'err') {
-    setTimeout(() => { el.textContent = ''; el.className = 'status'; }, 3000);
+    // Its own words only: a message that came after it is not this timer's to take.
+    setTimeout(() => { if (el.textContent === text) { el.textContent = ''; tone(''); } }, 3000);
   }
 }
 
@@ -296,10 +305,12 @@ function initScrollFade(): void {
     if (window.scrollY > 4) tokens.push('up');
     if (window.scrollY < max - 4) tokens.push('down');
     document.body.dataset.scroll = tokens.join(' ');
-    // The Postings action bar, stuck under the tabs: the fade there would wash over it.
+    // An action bar, stuck under the tabs: the fade there would wash over it.
     const tabs = document.querySelector('.topbar')!.getBoundingClientRect().bottom;
-    const bar = $('postings-bar').getBoundingClientRect();
-    document.body.toggleAttribute('data-bar-stuck', bar.height > 0 && bar.top <= tabs + 1 && bar.bottom > tabs);
+    document.body.toggleAttribute('data-bar-stuck', [...document.querySelectorAll('.action-bar')].some((el) => {
+      const bar = el.getBoundingClientRect();
+      return bar.height > 0 && bar.top <= tabs + 1 && bar.bottom > tabs;
+    }));
   };
   window.addEventListener('scroll', update, { passive: true });
   window.addEventListener('resize', update, { passive: true });
@@ -548,22 +559,24 @@ function chipEditor(
 /**
  * Your answers, Also asked as and Won't fill grow by themselves with every form
  * answered, so each is shown like the Postings: ten at a time, Show more for the
- * rest, and a search box once there is more than a page. The query and the count
- * live here, outside the DOM, so a redraw (an answer remembered in another tab)
- * keeps the user's place.
+ * rest, under a search box and a bar whose one button takes everything the search
+ * shows. The query and the count live here, outside the DOM, so a redraw (an answer
+ * remembered in another tab) keeps the user's place.
  */
-type ListKey = 'custom' | 'also' | 'wontfill';
-const listViews: Record<ListKey, { query: string; shown: number }> = {
+const listViews: Record<AnswerList, { query: string; shown: number }> = {
   custom: { query: '', shown: PAGE_SIZE },
   also: { query: '', shown: PAGE_SIZE },
   wontfill: { query: '', shown: PAGE_SIZE },
 };
 
-function initListView(key: ListKey, render: () => Promise<void>): void {
+function initListView(key: AnswerList, render: () => Promise<void>): void {
   const view = listViews[key];
+  bulkBars[key] = createBulkBar(key);
   $<HTMLInputElement>(`${key}-search`).addEventListener('input', (e) => {
     view.query = (e.target as HTMLInputElement).value;
     view.shown = PAGE_SIZE;
+    // The question was about what the last search showed.
+    bulkBars[key]?.withdraw();
     void render();
   });
   $(`${key}-more`).addEventListener('click', () => {
@@ -572,27 +585,181 @@ function initListView(key: ListKey, render: () => Promise<void>): void {
   });
 }
 
-/** Forget a list's search — so the entry just added is on the page to be seen. */
-function clearListQuery(key: ListKey): void {
+/**
+ * Put one entry of a list on the page, open: the one just added, or the one a question
+ * has already. Its search goes, and the page grows to reach it (`at`, its place).
+ */
+async function showCard(key: 'custom' | 'also', field: FieldId, at: number): Promise<void> {
   listViews[key].query = '';
   $<HTMLInputElement>(`${key}-search`).value = '';
+  listViews[key].shown = Math.max(listViews[key].shown, Math.ceil((at + 1) / PAGE_SIZE) * PAGE_SIZE);
+  openCards.add(field);
+  await renderAnswers();
+}
+
+/** A part the add form still needs: say which, and go to its box. */
+function askFor(status: HTMLElement, missing: keyof typeof ADD_MISSING_TEXT, box: HTMLElement): void {
+  setStatus(status, ADD_MISSING_TEXT[missing], 'err');
+  box.focus();
 }
 
 /**
- * The page of `all` to draw: filtered by the list's search, cut to its count, with
- * the search box, Show more and "No … matches" set to match. The search box stays
- * hidden on a list that fits one page, unless a query is still in it.
+ * The page of `hits` (what the list's search finds) to draw, with the search box, Show
+ * more and "No … matches" set to match. The search box is there whenever the list has
+ * anything in it, or a query is still in the box.
  */
-function pageView<T>(key: ListKey, all: T[], texts: (item: T) => Array<string | undefined>): T[] {
+function pageView<T>(key: AnswerList, hits: T[], total: number): T[] {
   const view = listViews[key];
-  $(`${key}-search`).hidden = all.length <= PAGE_SIZE && !view.query;
-  const hits = view.query.trim() ? all.filter((item) => matchesQuery(texts(item), view.query)) : all;
+  $(`${key}-search`).hidden = total === 0 && !view.query;
   const { page, left } = pageOf(hits, view.shown);
   const more = $<HTMLButtonElement>(`${key}-more`);
   more.hidden = left === 0;
   more.textContent = `Show more (${left} left)`;
-  $(`${key}-nomatch`).hidden = !(all.length > 0 && hits.length === 0);
+  $(`${key}-nomatch`).hidden = !(total > 0 && hits.length === 0);
   return page;
+}
+
+/**
+ * The bar on top of each of the three lists: how many its search shows, and one
+ * button that takes them all — off the page or not. It always asks first, in the
+ * bar, and says what it did there with an Undo, held like Postings'.
+ */
+interface BulkBar {
+  /** Draw the counts for what is stored now. */
+  draw(profile: Profile, lessons: Lesson[]): void;
+  /** Take an open question back. */
+  withdraw(): void;
+}
+const bulkBars: Partial<Record<AnswerList, BulkBar>> = {};
+
+function createBulkBar(key: AnswerList): BulkBar {
+  const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, part?: string, text = '') => {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (part) el.id = `${key}-${part}`;
+    el.textContent = text;
+    return el;
+  };
+  // Won't fill's press gives questions back: nothing is lost, so nothing is red.
+  const danger = key === 'wontfill' ? '' : 'btn-danger';
+  const count = make('span', 'action-bar-count', 'count');
+  count.setAttribute('role', 'status');
+  const act = make('div', 'action-bar-act');
+  const go = make('button', danger, 'go');
+  act.append(go);
+
+  const confirm = make('div', `action-bar-confirm${danger && ' removes'}`, 'confirm');
+  confirm.setAttribute('role', 'group');
+  confirm.setAttribute('aria-labelledby', `${key}-confirm-label`);
+  const question = make('p', '', 'confirm-label');
+  const answers = make('div', 'action-bar-act');
+  const really = make('button', danger || 'btn-primary', 'really', LIST_CONFIRM_BUTTON[key]);
+  const cancel = make('button', '', 'cancel', 'Cancel');
+  answers.append(really, cancel);
+  confirm.append(question, answers);
+
+  const result = make('span', 'add-result action-bar-line', 'result');
+  const said = make('span', '', 'result-text');
+  said.setAttribute('role', 'status');
+  const undo = make('button', 'btn-ghost', 'undo', 'Undo');
+  result.append(said, undo);
+  const status = make('span', 'status action-bar-line', 'bulk-status');
+  status.setAttribute('role', 'status');
+  confirm.hidden = true;
+  result.hidden = true;
+  $(`${key}-bar`).append(count, act, confirm, result, status);
+
+  let asking = false;
+  let last: Taken | undefined;
+  let stored: { profile: Profile; lessons: Lesson[]; syncOn: boolean } | undefined;
+
+  const paint = () => {
+    if (!stored) return;
+    const now = takeFrom(key, listViews[key].query, stored.profile, stored.lessons);
+    const n = takenCount(key, now);
+    const total = takenCount(key, takeFrom(key, '', stored.profile, stored.lessons));
+    if (n === 0) asking = false;
+    count.textContent = listCountText(key, n, total);
+    count.hidden = n === 0;
+    go.textContent = listGoText(key, n);
+    act.hidden = asking || n === 0;
+    confirm.hidden = !asking;
+    question.textContent = asking
+      ? listConfirmText(key, n, { linked: now.lessons.length, syncOn: stored.syncOn }) : '';
+    // An Undo outlives its list: it is the way back from an emptied one.
+    $(`${key}-acted`).hidden = n === 0 && result.hidden;
+  };
+  const read = async () => {
+    const [profile, lessons, settings] = await Promise.all([getProfile(), getLessons(), getSettings()]);
+    stored = { profile, lessons, syncOn: settings.syncEnabled };
+  };
+  const hideResult = () => {
+    clock.stop();
+    last = undefined;
+    result.hidden = true;
+    said.textContent = '';
+    paint();
+  };
+  const clock = holdableResult(result, hideResult);
+  const withdraw = () => {
+    if (!asking) return;
+    asking = false;
+    paint();
+  };
+  const back = () => {
+    withdraw();
+    go.focus();
+  };
+
+  go.addEventListener('click', async () => {
+    await read();
+    status.textContent = '';
+    hideResult();
+    asking = true;
+    paint();
+    if (asking) cancel.focus();
+  });
+  cancel.addEventListener('click', back);
+  confirm.addEventListener('keydown', (e) => { if (e.key === 'Escape') back(); });
+  really.addEventListener('click', async () => {
+    // Read again on the press: an answer may have been learned since the draw.
+    await read();
+    asking = false;
+    const taken = takeFrom(key, listViews[key].query, stored!.profile, stored!.lessons);
+    const n = takenCount(key, taken);
+    if (n > 0) {
+      if (taken.fields.length || taken.words.length) await mutateProfile((p) => profileWithout(p, taken));
+      if (taken.fields.length || taken.lessons.length) await mutateLessons((l) => lessonsWithout(l, taken));
+      last = taken;
+      said.textContent = listResultText(key, n);
+      result.hidden = false;
+      clock.arm();
+    }
+    await renderAnswers();
+  });
+  undo.addEventListener('click', async () => {
+    const taken = last;
+    hideResult();
+    if (!taken) return;
+    if (taken.fields.length || taken.words.length) await mutateProfile((p) => restoreProfile(p, taken));
+    if (taken.lessons.length) await mutateLessons((l) => restoreLessons(l, taken));
+    await renderAnswers();
+    setStatus(status, listUndoneText(key, takenCount(key, taken)), 'ok');
+  });
+
+  return {
+    draw(profile, lessons) {
+      stored = { profile, lessons, syncOn: stored?.syncOn ?? false };
+      paint();
+    },
+    withdraw,
+  };
+}
+
+/** The bars alone, for a change made while the user is editing a list: the counts move, the boxes stay. */
+async function renderBulkBars(): Promise<void> {
+  const [profile, lessons] = await Promise.all([getProfile(), getLessons()]);
+  for (const bar of Object.values(bulkBars)) bar.draw(profile, lessons);
 }
 
 /** The count on a section switch's button — nothing at all for an empty list. */
@@ -602,18 +769,9 @@ function setSegCount(id: string, n: number): void {
 
 /* ---------------- The questions a field fills ---------------- */
 
-/** What ties a learned question to more than its wording, said beside it — never as a tooltip. */
-function lessonNote(lesson: Lesson): string | undefined {
-  const sig = lesson.signature;
-  if (sig.host) return `on ${sig.host} only`;
-  if (sig.index !== undefined) return 'by position';
-  if (sig.section) return `in “${sig.section}”`;
-  return undefined;
-}
-
-/** The questions an answer taught this field, as chips with a × that forgets each one. */
-function learnedChips(lessons: Lesson[], field: FieldId): FixedChip[] {
-  return lessonsFor(lessons, field).map((lesson) => ({
+/** Learned questions as chips, each with a × that forgets it. */
+function learnedChips(lessons: Lesson[]): FixedChip[] {
+  return lessons.map((lesson) => ({
     text: lesson.label,
     note: lessonNote(lesson),
     aria: `Stop filling “${lesson.label}” with this`,
@@ -642,70 +800,96 @@ async function renderAnswers(): Promise<void> {
  */
 async function renderAlsoAsked(): Promise<void> {
   const [profile, lessons] = await Promise.all([getProfile(), getLessons()]);
-  const all = fieldChoices(profile)
-    .filter((c) => c.group === 'builtIn')
-    .map((c) => c.id as FieldKey)
-    .filter((f) => (profile.keywords?.[f]?.length ?? 0) > 0 || lessonsFor(lessons, f).length > 0);
-  const page = pageView('also', all, (f) => [
-    fieldLabel(profile, f), fieldValue(profile, f),
-    ...(profile.keywords?.[f] ?? []), ...lessonsFor(lessons, f).map((l) => l.label),
-  ]);
-  // A search opens every card it found: the match is usually one question inside.
+  const all = alsoHits(profile, lessons, '');
+  const page = pageView('also', alsoHits(profile, lessons, listViews.also.query), all.length);
+  bulkBars.also?.draw(profile, lessons);
+  // A search opens every card it found, on the questions that match alone.
   const searching = !!listViews.also.query.trim();
-  $('also-list').replaceChildren(...page.map((f) => alsoCard(profile, lessons, f, searching || openAlso.has(f))));
+  $('also-list').replaceChildren(...page.map((hit) => alsoCard(profile, hit, searching || openCards.has(hit.field))));
   $('also-empty').hidden = all.length > 0;
   // Counted in questions, like Won't fill beside it — not in cards.
-  setSegCount('seg-n-also', all.reduce((n, f) =>
-    n + (profile.keywords?.[f]?.length ?? 0) + lessonsFor(lessons, f).length, 0));
+  setSegCount('seg-n-also', all.reduce((n, hit) => n + hit.total, 0));
 }
 
 /**
- * The Also asked as cards that are open. Folded is the resting state — one detail
- * can gather dozens of remembered questions, and ten open cards were a wall — and a
- * redraw must not fold the one the user is working in.
+ * The cards of Your answers and Also asked as that are open. Folded is the resting
+ * state — ten open cards were a wall — and a redraw must not fold the one the user is
+ * working in.
  */
-const openAlso = new Set<FieldKey>();
+const openCards = new Set<FieldId>();
 
-function alsoCard(profile: Profile, lessons: Lesson[], field: FieldKey, open: boolean): HTMLElement {
+interface FoldCard {
+  card: HTMLElement;
+  /** Word the head again, after an edit in the body. */
+  head(name: string, value: string, count: string): void;
+}
+
+/**
+ * The one card of both lists: a line with what it is, its value and how many questions
+ * it fills, which opens on `body`. The whole head is the one control: a press anywhere
+ * on the line opens it.
+ */
+function foldCard(field: FieldId, body: HTMLElement, open: boolean): FoldCard {
   const card = document.createElement('div');
-  card.className = 'custom-card also-card';
+  card.className = 'custom-card';
   card.dataset.field = field;
-  const label = fieldLabel(profile, field);
-  const editor = chipEditor(profile.keywords?.[field] ?? [], 'Add a wording…', `Other wordings for ${label}`, (next) => {
-    void mutateProfile((p) => ({ ...p, keywords: { ...p.keywords, [field]: next } }))
-      .then(() => setStatus($('wordings-status'), 'Saved', 'ok'));
-  }, learnedChips(lessons, field));
-  editor.id = `also-body-${field}`;
-  editor.hidden = !open;
+  body.id = `card-body-${field}`;
+  body.hidden = !open;
 
-  // The whole head is the one control: a press anywhere on the line opens it.
   const head = document.createElement('button');
   head.type = 'button';
-  head.className = 'also-head';
+  head.className = 'fold-head';
   head.setAttribute('aria-expanded', String(open));
-  head.setAttribute('aria-controls', editor.id);
+  head.setAttribute('aria-controls', body.id);
   const name = document.createElement('b');
-  name.textContent = label;
   const value = document.createElement('span');
-  value.className = 'also-value';
-  value.textContent = fieldValue(profile, field) ?? '';
-  const n = (profile.keywords?.[field]?.length ?? 0) + lessonsFor(lessons, field).length;
+  value.className = 'fold-value';
   const count = document.createElement('span');
-  count.className = 'also-count';
-  count.textContent = `${n} ${n === 1 ? 'question' : 'questions'}`;
+  count.className = 'fold-count';
   const caret = document.createElement('span');
-  caret.className = 'also-caret';
+  caret.className = 'fold-caret';
   caret.setAttribute('aria-hidden', 'true');
   head.append(name, value, count, caret);
   head.addEventListener('click', () => {
-    const now = editor.hidden;
-    editor.hidden = !now;
+    const now = body.hidden;
+    body.hidden = !now;
     head.setAttribute('aria-expanded', String(now));
-    if (now) openAlso.add(field); else openAlso.delete(field);
+    if (now) openCards.add(field); else openCards.delete(field);
   });
+  card.append(head, body);
+  return {
+    card,
+    head(n, v, c) {
+      name.textContent = n;
+      // One line, whatever the answer: a tick-box group's choices are one per line.
+      value.textContent = v.split('\n').map((line) => line.trim()).filter(Boolean).join(', ');
+      count.textContent = c;
+    },
+  };
+}
 
-  card.append(head, editor);
-  return card;
+function alsoCard(profile: Profile, hit: AlsoHit, open: boolean): HTMLElement {
+  const { field } = hit;
+  const label = fieldLabel(profile, field);
+  // Under a search the card holds only the wordings that match: an edit must not drop the rest.
+  let shown = hit.words;
+  let { total } = hit;
+  const drawHead = () => fold.head(
+    label, fieldValue(profile, field) ?? '', listCountText('also', shown.length + hit.lessons.length, total),
+  );
+  const editor = chipEditor(shown, 'Add a wording…', `Other wordings for ${label}`, (next) => {
+    const before = shown;
+    shown = next;
+    total += next.length - before.length;
+    drawHead();
+    void mutateProfile((p) => ({
+      ...p, keywords: { ...p.keywords, [field]: applyChipEdit(p.keywords?.[field] ?? [], before, next) },
+    })).then(() => setStatus($('also-bulk-status'), 'Saved', 'ok'));
+  }, learnedChips(hit.lessons));
+  const fold = foldCard(field, editor, open);
+  fold.card.classList.add('also-card');
+  drawHead();
+  return fold.card;
 }
 
 function initAlsoAsked(): Promise<void> {
@@ -715,26 +899,26 @@ function initAlsoAsked(): Promise<void> {
   choose.disabled = true;
   choose.selected = true;
   select.replaceChildren(choose, ...FIELD_ORDER.filter((f) => !isDerivedField(f)).map((f) => new Option(FIELD_LABELS[f], f)));
-  const add = async () => {
-    const field = select.value as FieldKey;
+  const status = $('wordings-status');
+  initListView('also', renderAlsoAsked);
+  $('wording-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const field = select.value as FieldKey | '';
     const words = text.value.split(',').map((w) => w.trim()).filter(Boolean);
-    if (!field || !words.length) return;
+    if (!field) return askFor(status, 'detail', select);
+    if (!words.length) return askFor(status, 'wording', text);
+    // Cleared before the write: a second press has nothing to add twice.
+    text.value = '';
+    select.value = '';
     await mutateProfile((p) => {
       const have = p.keywords?.[field] ?? [];
       const fresh = words.filter((w) => !have.some((x) => x.toLowerCase() === w.toLowerCase()));
       return fresh.length ? { ...p, keywords: { ...p.keywords, [field]: [...have, ...fresh] } } : p;
     });
-    text.value = '';
-    select.value = '';
-    setStatus($('wordings-status'), `Saved — “${words.join('”, “')}” fills ${FIELD_LABELS[field]}`, 'ok');
-    // Show where it went: that detail's card, open.
-    openAlso.add(field);
-    await renderAlsoAsked();
-  };
-  initListView('also', renderAlsoAsked);
-  $('wording-add').addEventListener('click', () => void add());
-  text.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); void add(); }
+    const hits = alsoHits(await getProfile(), await getLessons(), '');
+    await showCard('also', field, hits.findIndex((h) => h.field === field));
+    setStatus(status, addedToListText(words, FIELD_LABELS[field]), 'ok');
+    select.focus();
   });
   return renderAlsoAsked();
 }
@@ -754,59 +938,108 @@ async function patchCustomField(id: string, patch: Partial<CustomField>): Promis
     ...p,
     customFields: (p.customFields ?? []).map((f) => (f.id === id ? { ...f, ...patch } : f)),
   }));
-  setStatus($('custom-status'), 'Saved', 'ok');
+  setStatus($('custom-bulk-status'), 'Saved', 'ok');
 }
 
-/** The answer box, shaped by the kind: a line, a paragraph, or Yes/No. */
-function answerControl(field: CustomField): HTMLElement {
-  if (field.kind === 'yesNo') {
+type AnswerControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+
+/** The answer box, shaped by the kind: a line, a paragraph, or Yes/No. The card's and the add form's. */
+function answerControl(kind: CustomFieldKind, value: string): AnswerControl {
+  if (kind === 'yesNo') {
     const select = document.createElement('select');
     select.className = 'custom-value';
-    select.setAttribute('aria-label', `Answer for ${field.label}`);
     for (const v of ['', 'Yes', 'No']) select.append(new Option(v || 'Choose…', v));
-    select.value = field.value;
-    select.addEventListener('change', () => void patchCustomField(field.id, { value: select.value }));
+    // A value that is neither leaves it at Choose…, not at nothing.
+    select.value = value === 'Yes' || value === 'No' ? value : '';
     return select;
   }
-  const lines = field.kind === 'longText' || field.kind === 'choices';
+  const lines = kind === 'longText' || kind === 'choices';
   const box = lines ? document.createElement('textarea') : document.createElement('input');
   box.className = 'custom-value';
   if (box instanceof HTMLTextAreaElement) box.rows = 3;
-  box.value = field.value;
+  box.value = value;
   // The boxes of a "select all that apply", ticked by their words.
-  box.placeholder = field.kind === 'choices' ? 'One choice per line' : 'Your answer';
-  box.setAttribute('aria-label', `Answer for ${field.label}`);
-  box.addEventListener('change', () => void patchCustomField(field.id, { value: box.value.trim() }));
+  box.placeholder = kind === 'choices' ? 'One choice per line' : 'Your answer';
   return box;
 }
 
-function customCard(field: CustomField, lessons: Lesson[]): HTMLElement {
-  const card = document.createElement('div');
-  card.className = `custom-card${field.learned ? ' is-learned' : ''}`;
-  card.dataset.field = field.id;
+function kindOptions(): HTMLOptionElement[] {
+  return Object.entries(KIND_LABELS).map(([k, label]) => new Option(label, k));
+}
 
-  const head = document.createElement('div');
-  head.className = 'custom-head';
+/** A label over its control, as every field on the page is. */
+function labelledField(words: string, control: HTMLElement): HTMLLabelElement {
+  const field = document.createElement('label');
+  field.className = 'field';
+  const cap = document.createElement('span');
+  cap.className = 'field-label';
+  cap.textContent = words;
+  field.append(cap, control);
+  return field;
+}
+
+function customCard(stored: CustomField, lessons: Lesson[], open: boolean): HTMLElement {
+  // The card's own copy, kept to what was edited here: nothing is redrawn under the user.
+  let field = stored;
+  const body = document.createElement('div');
+  body.className = 'stack';
+  const fold = foldCard(field.id, body, open);
+  if (field.learned) fold.card.classList.add('is-learned');
+  const drawHead = () => fold.head(
+    field.label, field.value, listCountText('also', questionCount(field, lessons), questionCount(field, lessons)),
+  );
+  const edit = (patch: Partial<CustomField>) => {
+    field = { ...field, ...patch };
+    drawHead();
+    void patchCustomField(field.id, patch);
+  };
+  drawHead();
+
+  // The same three fields, in the same places, as the form that adds one.
   const name = document.createElement('input');
   name.className = 'custom-name';
   name.value = field.label;
-  name.placeholder = 'Name, e.g. Years of experience';
-  name.setAttribute('aria-label', 'Name');
   name.addEventListener('change', () => {
     const label = name.value.trim();
-    if (label) void patchCustomField(field.id, { label });
+    if (label) edit({ label });
     else name.value = field.label;
   });
 
   const kind = document.createElement('select');
   kind.className = 'custom-kind';
-  kind.setAttribute('aria-label', 'Kind of answer');
-  for (const [k, label] of Object.entries(KIND_LABELS)) kind.append(new Option(label, k));
+  kind.append(...kindOptions());
   kind.value = field.kind;
-  kind.addEventListener('change', async () => {
-    await patchCustomField(field.id, { kind: kind.value as CustomFieldKind });
-    await renderCustomFields();
+
+  const drawAnswer = () => {
+    const box = answerControl(field.kind, field.value);
+    box.addEventListener('change', () => edit({ value: box.value.trim() }));
+    return box;
+  };
+  const answer = labelledField('Answer', drawAnswer());
+  answer.classList.add('wide');
+  kind.addEventListener('change', () => {
+    edit({ kind: kind.value as CustomFieldKind });
+    answer.querySelector('.custom-value')!.replaceWith(drawAnswer());
   });
+  if (field.learned) {
+    const meta = document.createElement('small');
+    meta.className = 'field-hint custom-meta';
+    meta.textContent = 'Remembered from your answers — it changes when you give a different one.';
+    answer.append(meta);
+  }
+  const grid = document.createElement('div');
+  grid.className = 'field-grid pair';
+  grid.append(labelledField('Question', name), labelledField('Kind', kind), answer);
+
+  // Not a <label>: it holds a row of chips, each with its own ×.
+  const words = document.createElement('div');
+  words.className = 'field';
+  const wordsCap = document.createElement('span');
+  wordsCap.className = 'field-label';
+  wordsCap.textContent = 'Fills questions like';
+  words.append(wordsCap, chipEditor(field.keywords, 'Add a wording…', `Questions ${field.label} fills`, (next) => {
+    edit({ keywords: next });
+  }, learnedChips(lessonsFor(lessons, field.id))));
 
   // Remove asks first when questions point at the answer: they would be forgotten
   // with it, and each is something an answer taught, not something to lose by a
@@ -823,6 +1056,7 @@ function customCard(field: CustomField, lessons: Lesson[]): HTMLElement {
       remove.textContent = `Remove, and the ${used === 1 ? 'question' : `${used} questions`} it fills?`;
       return;
     }
+    openCards.delete(field.id);
     await mutateProfile((p) => ({ ...p, customFields: (p.customFields ?? []).filter((f) => f.id !== field.id) }));
     await mutateLessons((l) => dropField(l, field.id));
     await renderAnswers();
@@ -832,35 +1066,12 @@ function customCard(field: CustomField, lessons: Lesson[]): HTMLElement {
     armed = false;
     remove.textContent = 'Remove';
   });
-  head.append(name, kind, remove);
+  const actions = document.createElement('div');
+  actions.className = 'actions';
+  actions.append(remove);
 
-  // Two fields, laid out like every other field on the page: the words over the
-  // control, and a remembered answer's note under its value.
-  const answer = document.createElement('label');
-  answer.className = 'field';
-  const answerCap = document.createElement('span');
-  answerCap.className = 'field-label';
-  answerCap.textContent = 'Answer';
-  answer.append(answerCap, answerControl(field));
-  if (field.learned) {
-    const meta = document.createElement('small');
-    meta.className = 'field-hint custom-meta';
-    meta.textContent = 'Remembered from your answers — it changes when you give a different one.';
-    answer.append(meta);
-  }
-
-  // Not a <label>: it holds a row of chips, each with its own ×.
-  const words = document.createElement('div');
-  words.className = 'field';
-  const wordsCap = document.createElement('span');
-  wordsCap.className = 'field-label';
-  wordsCap.textContent = 'Fills questions like';
-  words.append(wordsCap, chipEditor(field.keywords, 'Add a wording…', `Questions ${field.label} fills`, (next) => {
-    void patchCustomField(field.id, { keywords: next });
-  }, learnedChips(lessons, field.id)));
-
-  card.append(head, answer, words);
-  return card;
+  body.append(grid, words, actions);
+  return fold.card;
 }
 
 /** Newest first: what it just remembered is what someone comes here to check. */
@@ -874,10 +1085,12 @@ function newestFirst(fields: CustomField[]): CustomField[] {
 async function renderCustomFields(): Promise<void> {
   const [profile, lessons] = await Promise.all([getProfile(), getLessons()]);
   const fields = newestFirst(profile.customFields ?? []);
-  const page = pageView('custom', fields, (f) => [
-    f.label, f.value, ...f.keywords, ...lessonsFor(lessons, f.id).map((l) => l.label),
-  ]);
-  $('custom-fields').replaceChildren(...page.map((f) => customCard(f, lessons)));
+  const found = new Set(answerHits(profile, lessons, listViews.custom.query));
+  const page = pageView('custom', fields.filter((f) => found.has(f)), fields.length);
+  bulkBars.custom?.draw(profile, lessons);
+  // A search opens every card it found, as on Also asked as.
+  const searching = !!listViews.custom.query.trim();
+  $('custom-fields').replaceChildren(...page.map((f) => customCard(f, lessons, searching || openCards.has(f.id))));
   $('custom-empty').hidden = fields.length > 0;
   setSegCount('seg-n-answers', fields.length);
 }
@@ -885,16 +1098,49 @@ async function renderCustomFields(): Promise<void> {
 function initCustomFields(): Promise<void> {
   attachHelp($('custom-heading'), CONCEPT_HELP.customFields);
   initListView('custom', renderCustomFields);
-  $('custom-add').addEventListener('click', async () => {
-    const field = newCustomField('', 'text');
-    field.label = 'New answer';
+  const question = $<HTMLInputElement>('answer-question');
+  const kind = $<HTMLSelectElement>('answer-kind');
+  const status = $('custom-status');
+  kind.replaceChildren(...kindOptions());
+  let box = answerControl('text', '');
+  // What was typed, kept while a kind that cannot show it (Yes / No) is looked at.
+  let typed = '';
+  $('answer-value').append(box);
+  const drawBox = () => {
+    const next = answerControl(kind.value as CustomFieldKind, typed);
+    box.replaceWith(next);
+    box = next;
+  };
+  kind.addEventListener('change', () => {
+    typed = box.value || typed;
+    drawBox();
+  });
+
+  $('answer-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const label = question.value.trim();
+    const value = box.value.trim();
+    if (!label) return askFor(status, 'question', question);
+    const profile = await getProfile();
+    const have = answerFor(profile, label);
+    if (have) {
+      // What was typed stays: the answer may belong on the card that is there.
+      setStatus(status, alreadyAnsweredText(have.label), 'err');
+      await showCard('custom', have.id, newestFirst(profile.customFields ?? []).indexOf(have));
+      document.querySelector<HTMLElement>(`.custom-card[data-field="${have.id}"] .fold-head`)?.focus();
+      return;
+    }
+    if (!value) return askFor(status, 'answer', box);
+    const field = newCustomField(label, kind.value as CustomFieldKind, value);
+    // Cleared before the write: a second press has nothing to add twice.
+    question.value = '';
+    kind.value = 'text';
+    typed = '';
+    drawBox();
     await mutateProfile((p) => ({ ...p, customFields: [...(p.customFields ?? []), field] }));
-    // Newest first, so it is the top card — unless a search would hide it.
-    clearListQuery('custom');
-    await renderCustomFields();
-    const name = document.querySelector<HTMLInputElement>(`.custom-card[data-field="${field.id}"] .custom-name`);
-    name?.focus();
-    name?.select();
+    await showCard('custom', field.id, 0);
+    setStatus(status, addedToListText([label], 'this answer'), 'ok');
+    question.focus();
   });
   return renderCustomFields();
 }
@@ -906,12 +1152,13 @@ function initCustomFields(): Promise<void> {
  * learning they undid — newest first, each with the one way back: Fill again.
  */
 async function renderWontFill(): Promise<void> {
-  const all = (await getLessons())
-    .filter((l) => !targetField(l))
-    .sort((a, b) => b.createdAt - a.createdAt);
+  const [profile, stored] = await Promise.all([getProfile(), getLessons()]);
+  const all = wontFillHits(stored, '');
   $('wontfill-empty').hidden = all.length > 0;
   setSegCount('seg-n-wontfill', all.length);
-  const lessons = pageView('wontfill', all, (l) => [l.label, l.taughtOn, l.signature.host, l.signature.section]);
+  const hits = wontFillHits(stored, listViews.wontfill.query).sort((a, b) => b.createdAt - a.createdAt);
+  const lessons = pageView('wontfill', hits, all.length);
+  bulkBars.wontfill?.draw(profile, stored);
   const box = $('wontfill-list');
   if (!lessons.length) { box.replaceChildren(); return; }
   const group = document.createElement('div');
@@ -3223,7 +3470,7 @@ async function renderGettingStarted(): Promise<void> {
       done: (profile.customFields ?? []).length > 0,
       tab: 'profile',
       at: 'custom-section',
-      focus: '#custom-add',
+      focus: '#answer-question',
     },
     {
       // Named for what the tick actually means. Nothing here requires a
@@ -3331,7 +3578,7 @@ async function main(): Promise<void> {
     }
     if (area !== 'local') return;
     const answersChanged = 'lessons' in changes || ('profile' in changes && customFieldsChanged(changes.profile));
-    if (answersChanged && !editingAnswers()) void renderAnswers();
+    if (answersChanged) void (editingAnswers() ? renderBulkBars() : renderAnswers());
   });
 
   // Boot is done — every read this page makes at startup has landed, and so has

@@ -17,6 +17,7 @@
 import type { JobUrlStatus, LearnNote, LearnVerb, MatchConfidence } from './types';
 import { derivePhoneParts } from './phoneParts';
 import type { SyncBadgeState } from './syncBadge';
+import type { AnswerList } from './answerLists';
 import type { JobView } from './jobUrls';
 import type { AddedPreset } from './postingsFilter';
 import type { BatchState, BatchSummary, PostingsAction } from './batches';
@@ -351,6 +352,72 @@ export function postingsSummary(shown: number, ticked: number): string {
   if (shown === 0) return 'No postings';
   if (ticked === shown) return shown === 1 ? '1 posting, ticked' : `${postings(shown)}, all ticked`;
   return `${ticked || 'None'} of ${shown} ticked`;
+}
+
+/* The bar on top of Your answers, Also asked as and Won't fill: one press for every
+   entry the list's search shows. */
+
+const LIST_NOUN: Record<AnswerList, string> = { custom: 'answer', also: 'question', wontfill: 'question' };
+const entries = (list: AnswerList, n: number): string => `${n} ${LIST_NOUN[list]}${n === 1 ? '' : 's'}`;
+
+/** "25 answers", or under a search "3 of 25 answers". */
+export function listCountText(list: AnswerList, found: number, total: number): string {
+  return found === total ? entries(list, total) : `${found} of ${entries(list, total)}`;
+}
+
+/** The bar's button — Won't fill's own verb is Fill again, as on each of its rows. */
+export function listGoText(list: AnswerList, n: number): string {
+  return list === 'wontfill' ? `Fill ${entries(list, n)} again` : `Remove ${entries(list, n)}`;
+}
+
+/** What it asks first. `linked`: the questions that go with the answers. */
+export function listConfirmText(list: AnswerList, n: number, ctx: { linked: number; syncOn: boolean }): string {
+  const it = n === 1 ? 'it' : 'they';
+  const ask: Record<AnswerList, string> = {
+    custom: ctx.linked
+      ? `Remove ${entries('custom', n)}, and the ${ctx.linked === 1 ? 'question' : `${ctx.linked} questions`} ${it} ${n === 1 ? 'fills' : 'fill'}?`
+      : `Remove ${entries('custom', n)}?`,
+    also: `Remove ${entries('also', n)}? Your details keep their values.`,
+    wontfill: `Fill ${entries('wontfill', n)} again?`,
+  };
+  const sync = list === 'wontfill'
+    ? ' Sync is on, so the other browser fills them too after the next sync.'
+    : ' Sync is on, so the other browser removes them too at the next sync.';
+  return ask[list] + (ctx.syncOn ? sync : '');
+}
+
+/** The confirm's own button. */
+export const LIST_CONFIRM_BUTTON: Record<AnswerList, string> = {
+  custom: 'Remove', also: 'Remove', wontfill: 'Fill again',
+};
+
+/** What one press did, beside its Undo. */
+export function listResultText(list: AnswerList, n: number): string {
+  return list === 'wontfill' ? `Fills ${entries(list, n)} again` : `Removed ${entries(list, n)}`;
+}
+
+/** What the forms over Your answers and Also asked as say when a part is missing. */
+export const ADD_MISSING_TEXT = {
+  question: 'Type the question first.',
+  answer: 'Give it an answer first.',
+  detail: 'Choose a detail first.',
+  wording: 'Type a wording first.',
+} as const;
+
+/** What an add did: the questions it saved, and what fills them now. */
+export function addedToListText(questions: string[], answer: string): string {
+  const many = questions.length > 1;
+  return `Saved — “${questions.join('”, “')}” ${many ? 'are' : 'is'} filled with ${answer}`;
+}
+
+/** The question has an answer already: it is opened, not added twice. */
+export function alreadyAnsweredText(label: string): string {
+  return `You already have an answer for “${label}” — it is open below.`;
+}
+
+/** What the Undo took back. */
+export function listUndoneText(list: AnswerList, n: number): string {
+  return list === 'wontfill' ? `Set ${entries(list, n)} aside again` : `Put ${entries(list, n)} back`;
 }
 
 /** The chips under the Postings filters' Added dates. */

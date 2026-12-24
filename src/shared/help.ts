@@ -462,9 +462,9 @@ export const CONCEPT_HELP: Record<ConceptKey, HelpEntry> = {
     short: 'Answers to the questions your details do not cover — added by you, or remembered.',
     body: 'Each card is one answer and the questions it fills. The ones it remembered from '
       + 'your answers on forms are marked so; their value follows the next answer you give. '
-      + 'Add one yourself for anything you get asked often — years of experience, notice '
-      + 'period, whether you need sponsorship — and give it the ways sites word the question '
-      + 'under “Fills questions like”: a question containing any of those words is answered '
+      + 'Add one yourself — the question, its answer, Add answer — for anything you get asked often — years of experience, notice '
+      + 'period, whether you need sponsorship. Then open its card and give it the ways sites word '
+      + 'the question under “Fills questions like”: a question containing any of those words is answered '
       + 'with it — typed into a box, chosen in a drop-down, or ticked in a yes/no. Remove a '
       + 'question from a card and that question is left for you again.',
     example: 'Years of experience → 7',

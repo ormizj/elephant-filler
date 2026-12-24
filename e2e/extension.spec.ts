@@ -199,7 +199,7 @@ async function setLessons(lessons: unknown[]): Promise<void> {
   await onExtensionPage((p) => p.evaluate(async (l) => { await chrome.storage.local.set({ lessons: l }); }, lessons));
 }
 
-async function readLessons(): Promise<Array<{ label: string; target: unknown; signature: Record<string, unknown> }>> {
+async function readLessons(): Promise<Array<{ id: string; label: string; target: unknown; signature: Record<string, unknown> }>> {
   return onExtensionPage((p) => p.evaluate(async () => (await chrome.storage.local.get('lessons')).lessons ?? []));
 }
 
@@ -2091,10 +2091,11 @@ test('Options: every `?` sits on the line of the words it explains, the same dis
         }
       }
       expect(seen.length, 'found the page\'s `?` buttons').toBeGreaterThan(5);
-      for (const s of seen) expect(Math.abs(s.dy), `${s.where} — centred on its words`).toBeLessThanOrEqual(2);
+      for (const s of seen) expect(Math.abs(s.dy), `${s.where} — centred on its words`).toBeLessThanOrEqual(1);
       const gaps = seen.map((s) => s.gap);
       for (const s of seen) {
         expect(Math.abs(s.gap - gaps[0]), `${s.where} — gap ${s.gap} vs ${gaps[0]}`).toBeLessThanOrEqual(1.5);
+        expect(Math.abs(s.gap - 7), `${s.where} — the glyph is 7px off its word, not ${s.gap}`).toBeLessThanOrEqual(1);
       }
     }
   } finally {
@@ -2150,7 +2151,7 @@ test('Options: one left edge and one rhythm, in every view', async () => {
                 // before a subgroup.
                 const heading = (el: Element) => /^H[23]$/.test(el.tagName);
                 const opensGroup = (el: Element) => el.tagName === 'H3'
-                  || (el.classList.contains('stack') && [...el.children].find(shown)?.tagName === 'H3');
+                  || (el.classList.contains('stack') && !el.classList.contains('form-card') && [...el.children].find(shown)?.tagName === 'H3');
                 const want = heading(prev) && kid.classList.contains('hint') ? 4
                   : opensGroup(kid) ? 24
                   : 16;
@@ -2158,6 +2159,17 @@ test('Options: one left edge and one rhythm, in every view', async () => {
                   out.push(`${where}: ${gap}px from ${name(prev)} to ${name(kid)}, not ${want}`);
                 }
               });
+            }
+            // One form, one card: a field stands on the card its button is on. The
+            // Postings filters act on the list, whose bar is joined to it, and a list's
+            // open card saves as it is changed.
+            for (const field of [...panel.querySelectorAll('.field')].filter(shown)) {
+              if (field.closest('#postings-section, .custom-list')) continue;
+              n++;
+              const card = field.closest('.form-card');
+              if (!card?.querySelector('.actions button, .actions .btn, .savebar button')) {
+                out.push(`${where}: ${name(field)} is on no card with a button`);
+              }
             }
             // One field: its words over its control, on one edge, 6px apart.
             for (const field of [...panel.querySelectorAll('.field')].filter(shown)) {
@@ -3477,7 +3489,7 @@ test('Options: the section switch goes there and back, deep links pick the view,
     await expect(page.locator('#wontfill-section')).toBeHidden();
 
     // Down a long open card, the open tab pressed again is the way to the top.
-    await page.locator('#also-list .also-card .also-head').first().click();
+    await page.locator('#also-list .also-card .fold-head').first().click();
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await page.click('#tab-questions');
@@ -3540,34 +3552,164 @@ test('Options: a long list shows ten, Show more adds ten, and its search finds o
   }
 });
 
-test('Options: an answer of your own is added, answered, and worded — at the top', async () => {
-  await onExtensionPage(async (page) => {
-    await page.click('#tab-profile');
-    await page.click('.seg-btn:has-text("Answers")');
-    const before = await page.locator('#custom-fields .custom-card').count();
-    await page.click('#custom-add');
-    // Newest first.
-    const card = page.locator('#custom-fields .custom-card').first();
-    await expect(card.locator('.custom-name')).toHaveValue('New answer');
-    await card.locator('.custom-name').fill('Notice period');
-    await card.locator('.custom-name').press('Tab');
-    await card.locator('.custom-value').fill('1 month');
-    await card.locator('.custom-value').press('Tab');
-    await card.locator('.chipedit-input').fill('availability');
-    await card.locator('.chipedit-input').press('Enter');
-    await expect(card.locator('.chipedit-chip')).toHaveText(['availability×']);
-
-    const stored = await page.evaluate(async () => (await chrome.storage.local.get('profile')).profile.customFields);
-    const field = stored.find((f: { label: string }) => f.label === 'Notice period');
-    expect(field).toMatchObject({ value: '1 month', keywords: ['availability'] });
-
-    // Put it back.
-    await page.evaluate(async (count) => {
-      const { profile } = await chrome.storage.local.get('profile');
-      profile.customFields = profile.customFields.slice(0, count);
-      await chrome.storage.local.set({ profile });
-    }, before);
+test('Options: each answer list takes out what its search shows, after asking, and Undo puts it back', async () => {
+  const before = await readProfile();
+  const learned = (id: string, label: string, target: unknown, extra = {}) => ({
+    id, signature: { question: label.toLowerCase(), kind: 'text', ...extra }, target, label,
+    taughtOn: 'jobs.example', createdAt: 1000, hits: 1,
   });
+  const lessons = [
+    learned('l1', 'Preferred contact', { field: 'email' }),
+    learned('l2', 'Where to write to you', { field: 'email' }),
+    learned('l3', 'When could you start?', { field: 'c_1' }),
+    learned('l4', 'Expected salary', { ignore: true }),
+  ];
+  await onExtensionPage((p) => p.evaluate(async () => {
+    const { profile } = await chrome.storage.local.get('profile');
+    profile.customFields = ['Notice period', 'Languages', 'Hobbies'].map((label, i) => ({
+      id: `c_${i + 1}`, label, kind: 'text', value: ['1 month', 'French', 'Chess'][i], keywords: [], learned: true, createdAt: 1000 + i,
+    }));
+    await chrome.storage.local.set({ profile });
+  }));
+  await setLessons(lessons);
+  const start = await readProfile();
+  try {
+    await onExtensionPage(async (page) => {
+      // Answers: found by its value; Cancel and Escape take nothing.
+      await page.click('#tab-profile');
+      await showSection(page, 'custom-section');
+      await expect(page.locator('#custom-count')).toHaveText('3 answers');
+      await page.fill('#custom-search', '1 month');
+      await expect(page.locator('#custom-count')).toHaveText('1 of 3 answers');
+      await page.click('#custom-go');
+      await expect(page.locator('#custom-confirm-label')).toHaveText(/^Remove 1 answer, and the question it fills\?/);
+      await page.click('#custom-cancel');
+      await expect(page.locator('#custom-go')).toBeFocused();
+      await page.click('#custom-go');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#custom-confirm')).toBeHidden();
+      expect((await readProfile()).customFields).toHaveLength(3);
+
+      await page.click('#custom-go');
+      await page.click('#custom-really');
+      await expect(page.locator('#custom-result-text')).toHaveText('Removed 1 answer');
+      expect((await readProfile()).customFields.map((f) => f.label)).toEqual(['Languages', 'Hobbies']);
+      expect((await readLessons()).map((l) => l.label)).not.toContain('When could you start?');
+      await page.click('#custom-undo');
+      await expect(page.locator('#custom-bulk-status')).toHaveText('Put 1 answer back');
+      expect((await readProfile()).customFields).toEqual(start.customFields);
+      expect(await readLessons()).toEqual(lessons);
+
+      // No search: all of them, the Undo outliving the list.
+      await page.fill('#custom-search', '');
+      await page.click('#custom-go');
+      await page.click('#custom-really');
+      await expect(page.locator('#custom-empty')).toBeVisible();
+      await page.click('#custom-undo');
+      await expect(page.locator('#custom-fields .custom-card')).toHaveCount(3);
+
+      // Also asked as: the one question, not its detail's others.
+      await page.click('#tab-questions');
+      await page.fill('#also-search', 'preferred');
+      await expect(page.locator('#also-list .fold-count')).toHaveText('1 of 2 questions');
+      await expect(page.locator('#also-list .chip-learned')).toHaveCount(1);
+      await page.click('#also-go');
+      await page.click('#also-really');
+      await expect(page.locator('#also-result-text')).toHaveText('Removed 1 question');
+      expect((await readLessons()).map((l) => l.id)).toEqual(['l2', 'l3', 'l4']);
+      await page.click('#also-undo');
+      await expect(page.locator('#also-bulk-status')).toHaveText('Put 1 question back');
+      expect(await readLessons()).toEqual(lessons);
+
+      // Won't fill has its search with one entry.
+      await showSection(page, 'wontfill-section');
+      await page.fill('#wontfill-search', 'salary');
+      await expect(page.locator('#wontfill-go')).toHaveText('Fill 1 question again');
+      await page.click('#wontfill-go');
+      await page.click('#wontfill-really');
+      await expect(page.locator('#wontfill-result-text')).toHaveText('Fills 1 question again');
+      expect((await readLessons()).map((l) => l.id)).toEqual(['l1', 'l2', 'l3']);
+      await page.click('#wontfill-undo');
+      await expect(page.locator('#wontfill-list .learned-row')).toHaveCount(1);
+      expect(await readLessons()).toEqual(lessons);
+    });
+  } finally {
+    await setLessons([]);
+    await onExtensionPage((p) => p.evaluate(async (prev) => {
+      const { profile } = await chrome.storage.local.get('profile');
+      await chrome.storage.local.set({ profile: { ...profile, customFields: prev } });
+    }, before.customFields ?? []));
+  }
+});
+
+test('Options: an answer of your own is added from the form, once, and opens at the top', async () => {
+  const before = (await readProfile()).customFields ?? [];
+  const mine = (page: Page) => page.evaluate(async () => (
+    (await chrome.storage.local.get('profile')).profile.customFields ?? []) as Array<Record<string, unknown>>);
+  try {
+    await onExtensionPage(async (page) => {
+      await page.click('#tab-profile');
+      await page.click('.seg-btn:has-text("Answers")');
+      const status = page.locator('#custom-status');
+      const cards = page.locator('#custom-fields .custom-card');
+
+      // A part missing: said, gone to, and nothing stored.
+      await page.click('#answer-add');
+      await expect(status).toHaveText('Type the question first.');
+      await expect(page.locator('#answer-question')).toBeFocused();
+      await page.fill('#answer-question', 'Notice period');
+      await page.press('#answer-question', 'Enter');
+      await expect(status).toHaveText('Give it an answer first.');
+      await expect(page.locator('#answer-value .custom-value')).toBeFocused();
+      expect(await mine(page)).toHaveLength(before.length);
+
+      await page.fill('#answer-value .custom-value', '1 month');
+      await page.press('#answer-value .custom-value', 'Enter');
+      await expect(status).toContainText('“Notice period”');
+      await expect(page.locator('#answer-question')).toHaveValue('');
+      await expect(page.locator('#answer-question')).toBeFocused();
+
+      // Newest first, and open: worded there. The head follows an edit in the card.
+      const card = cards.first();
+      await expect(card.locator('.custom-name')).toHaveValue('Notice period');
+      await expect(card.locator('.custom-name')).toBeVisible();
+      await card.locator('.chipedit-input').fill('availability');
+      await card.locator('.chipedit-input').press('Enter');
+      await expect(card.locator('.chipedit-chip')).toHaveText(['availability×']);
+      await expect(card.locator('.fold-count')).toHaveText('2 questions');
+      await card.locator('.custom-value').fill('2 months');
+      await card.locator('.custom-value').press('Tab');
+      await expect(card.locator('.fold-value')).toHaveText('2 months');
+      await expect.poll(async () => (await mine(page)).find((f) => f.label === 'Notice period'))
+        .toMatchObject({ value: '2 months', kind: 'text', keywords: ['availability'] });
+
+      // The other kinds shape the box, and what was typed outlives a look at Yes / No.
+      await page.fill('#answer-question', 'Why us?');
+      await page.fill('#answer-value .custom-value', 'The work');
+      await page.selectOption('#answer-kind', 'yesNo');
+      await expect(page.locator('#answer-value select')).toHaveValue('');
+      await page.selectOption('#answer-kind', 'longText');
+      await expect(page.locator('#answer-value textarea')).toHaveValue('The work');
+      await page.click('#answer-add');
+      await expect(cards).toHaveCount(Math.min(10, before.length + 2));
+      await expect(cards.first().locator('.custom-name')).toHaveValue('Why us?');
+
+      // Asked again: its card opens, and no second one is made.
+      await cards.nth(1).locator('.fold-head').click();
+      await expect(cards.nth(1).locator('.custom-name')).toBeHidden();
+      await page.fill('#answer-question', 'notice period *');
+      await page.click('#answer-add');
+      await expect(status).toContainText('already have an answer');
+      await expect(cards.nth(1).locator('.custom-name')).toBeVisible();
+      await expect(cards.nth(1).locator('.fold-head')).toBeFocused();
+      expect(await mine(page)).toHaveLength(before.length + 2);
+    });
+  } finally {
+    await onExtensionPage((p) => p.evaluate(async (prev) => {
+      const { profile } = await chrome.storage.local.get('profile');
+      await chrome.storage.local.set({ profile: { ...profile, customFields: prev } });
+    }, before));
+  }
 });
 
 test('Options: the Questions tab lists what your details also fill, and Won\'t fill gives a question back', async () => {
@@ -3585,9 +3727,9 @@ test('Options: the Questions tab lists what your details also fill, and Won\'t f
     await page.click('#tab-questions');
     const card = page.locator('#also-list .also-card', { hasText: 'Email' });
     // Folded: the detail, its value and how many questions — one press opens it.
-    await expect(card.locator('.also-count')).toHaveText('1 question');
+    await expect(card.locator('.fold-count')).toHaveText('1 question');
     await expect(card.locator('.chip-learned')).toBeHidden();
-    await card.locator('.also-head').click();
+    await card.locator('.fold-head').click();
     await expect(card.locator('.chip-learned')).toContainText('“Preferred contact”');
     await card.getByRole('button', { name: /Stop filling “Preferred contact”/ }).click();
     await expect(page.locator('#also-list .also-card')).toHaveCount(0);
@@ -3598,8 +3740,12 @@ test('Options: the Questions tab lists what your details also fill, and Won\'t f
     await set.getByRole('button', { name: /Fill “Expected salary” again/ }).click();
     await expect(page.locator('#wontfill-empty')).toBeVisible();
 
-    // A wording added to any detail gets its card, opened to show where it went.
+    // A wording added to any detail gets its card, opened to show where it went. The
+    // same form as an answer's: a part missing is said, not ignored.
     await page.getByRole('tab', { name: /Also asked as/ }).click();
+    await page.click('#wording-add');
+    await expect(page.locator('#wordings-status')).toHaveText('Choose a detail first.');
+    await expect(page.locator('#wording-field')).toBeFocused();
     await page.locator('#wording-field').selectOption('firstName');
     await page.locator('#wording-text').fill('Christian name');
     await page.click('#wording-add');

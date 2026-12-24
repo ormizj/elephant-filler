@@ -13,6 +13,7 @@ import {
   PILL_ARIA, QUEUE_CONTROL_ARIA, type ActionKey,
   postingsActionText, postingsGoText, postingsConfirmText, postingsConfirmButton, postingsResultText,
   postingsUndoneText, postingsSummary, batchName, batchPickText, batchAddText, NEW_BATCH_TEXT, BATCH_STATE_TEXT, batchOptionText, postingLine, addedRangeText, ADDED_PRESET_LABELS,
+  addedToListText, alreadyAnsweredText, listCountText, listGoText, listConfirmText, listResultText, listUndoneText,
 } from './labels';
 import { ADDED_PRESETS } from './postingsFilter';
 import { STATUS_LABELS } from './fieldStatus';
@@ -261,5 +262,32 @@ describe('Postings — the action bar, in words', () => {
     expect(postingsUndoneText('open', 1)).toBe('Closed that tab');
     expect(postingsUndoneText('done', 3)).toBe('Set those 3 postings back to New');
     expect(postingsUndoneText('done', 1)).toBe('Set that posting back to New');
+  });
+});
+
+describe('labels — adding to the answer lists', () => {
+  it('names what was saved and what fills it', () => {
+    expect(addedToListText(['Christian name'], 'First name')).toBe('Saved — “Christian name” is filled with First name');
+    expect(addedToListText(['a', 'b'], 'Email')).toBe('Saved — “a”, “b” are filled with Email');
+    expect(alreadyAnsweredText('Notice period')).toContain('“Notice period”');
+  });
+});
+
+describe('labels — the bar on top of the answer lists', () => {
+  it('counts what the search shows, out of the list', () => {
+    expect(listCountText('custom', 25, 25)).toBe('25 answers');
+    expect(listCountText('custom', 3, 25)).toBe('3 of 25 answers');
+    expect(listCountText('also', 1, 1)).toBe('1 question');
+  });
+
+  it('says what goes, what goes with it, and that sync carries it', () => {
+    expect(listGoText('custom', 3)).toBe('Remove 3 answers');
+    expect(listGoText('wontfill', 1)).toBe('Fill 1 question again');
+    expect(listConfirmText('custom', 3, { linked: 5, syncOn: false })).toBe('Remove 3 answers, and the 5 questions they fill?');
+    expect(listConfirmText('custom', 1, { linked: 1, syncOn: false })).toBe('Remove 1 answer, and the question it fills?');
+    expect(listConfirmText('custom', 2, { linked: 0, syncOn: true })).toMatch(/^Remove 2 answers\? Sync is on/);
+    expect(listConfirmText('also', 2, { linked: 2, syncOn: false })).toContain('keep their values');
+    expect(listResultText('also', 2)).toBe('Removed 2 questions');
+    expect(listUndoneText('custom', 1)).toBe('Put 1 answer back');
   });
 });
